@@ -27,6 +27,8 @@ export async function POST(req: NextRequest) {
     } = body;
 
     const trimmedUserName = userName && typeof userName === "string" ? userName.trim() : undefined;
+    const expoPushToken =
+      body.expoPushToken && typeof body.expoPushToken === "string" ? body.expoPushToken.trim() : undefined;
 
     await recordEvent({
       source: source === "website" ? "website" : "mobile_app",
@@ -44,6 +46,7 @@ export async function POST(req: NextRequest) {
       metadata: {
         ...(body.metadata || {}),
         userName: trimmedUserName,
+        ...(expoPushToken ? { expoPushToken } : {}),
       },
     });
 

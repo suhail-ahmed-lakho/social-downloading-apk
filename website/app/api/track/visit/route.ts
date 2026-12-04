@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     const platform = body.platform || (source === "mobile_app" ? "mobile-app" : "web");
     const action: EventAction = (body.action as any) || "visit";
     const details = body.details || `Visited: ${body.path || "/"}`;
-    const userName = body.name || (city && city !== "Visitor City" ? `User from ${city}` : `App User (${ip.slice(0, 7)}...)`);
+    const userName = body.userName || body.name || (city && city !== "Visitor City" ? `User from ${city}` : `App User (${ip.slice(0, 7)}...)`);
     const userEmail = body.email || undefined;
     const deviceId = body.deviceId || undefined;
 

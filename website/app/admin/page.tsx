@@ -382,7 +382,7 @@ export default function AdminDashboardPage() {
       const data: any = await res.json();
       if (data.success) {
         setLicenses(data.licenses);
-        showToast(`License ${key} extended +30 days!`, "success");
+        showToast(`License ${key} extended +30 days & device notified!`, "success");
       }
     } catch (_) {
       showToast("Network error extending license", "error");
@@ -416,7 +416,7 @@ export default function AdminDashboardPage() {
       const data: any = await res.json();
       if (data.success) {
         setLicenses(data.licenses);
-        showToast(`TID Payment Verified! License ${key} approved for full plan.`, "success");
+        showToast(`TID Payment Verified! License ${key} approved & device notified.`, "success");
       } else {
         showToast(data.error || "Approval failed", "error");
       }
@@ -2351,8 +2351,17 @@ export default function AdminDashboardPage() {
                                 {new Date(lic.expiresAt).toLocaleDateString()}
                               </td>
                               <td style={{ padding: "14px 16px", color: "#94A3B8" }}>
+                                {(lic as any).customerName && (
+                                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3 }}>
+                                    <span style={{ color: "#34D399", fontWeight: 700, fontSize: 12 }}>
+                                      {(lic as any).customerName}
+                                    </span>
+                                  </div>
+                                )}
                                 <div style={{ color: "#F1F5F9", fontWeight: 600 }}>{lic.tid || "—"}</div>
-                                {lic.notes && <div style={{ fontSize: 11, color: "#94A3B8" }}>{lic.notes}</div>}
+                                {lic.notes && lic.notes !== lic.tid && (
+                                  <div style={{ fontSize: 11, color: "#94A3B8" }}>{lic.notes}</div>
+                                )}
                               </td>
                               <td style={{ padding: "14px 20px", textAlign: "right" }}>
                                 {isPending ? (

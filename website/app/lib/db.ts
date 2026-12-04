@@ -33,6 +33,7 @@ export interface ProLicense {
   expiresAt: number; // Unix timestamp ms
   notes?: string;
   tid?: string;
+  customerName?: string;
 }
 
 export interface AppRemoteConfig {
@@ -130,44 +131,7 @@ const fallbackStore: MemoryStore =
   (globalThis as any).__omnisaver_d1_fallback__ ||
   ((globalThis as any).__omnisaver_d1_fallback__ = {
     events: [],
-    licenses: [
-      {
-        id: "lic_init_seed",
-        key: "OMNI-PRO-DEMO-2026",
-        deviceId: "OMNI-DEMO-DEVICE",
-        planType: "monthly",
-        pricePkr: 150,
-        status: "active",
-        issuedAt: new Date().toISOString(),
-        expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
-        notes: "Demo Starter VIP Key",
-        tid: "EP-98234710",
-      },
-      {
-        id: "lic_vip_promo_1",
-        key: "OMNI-PRO-VIP",
-        deviceId: "",
-        planType: "monthly",
-        pricePkr: 150,
-        status: "active",
-        issuedAt: new Date().toISOString(),
-        expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
-        notes: "VIP Master Promo Code in Database",
-        tid: "PROMO-VIP-1",
-      },
-      {
-        id: "lic_vip_promo_2",
-        key: "LOOKNOW-VIP",
-        deviceId: "",
-        planType: "monthly",
-        pricePkr: 150,
-        status: "active",
-        issuedAt: new Date().toISOString(),
-        expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
-        notes: "LookNow VIP Promo Code in Database",
-        tid: "PROMO-VIP-2",
-      },
-    ],
+    licenses: [],
     config: DEFAULT_CONFIG,
   });
 
@@ -295,7 +259,7 @@ export async function getDualChannelStats() {
   if (db) {
     try {
       const [telemetryResult, licensesResult] = await Promise.all([
-        db.prepare("SELECT * FROM omnisaver_telemetry ORDER BY created_at DESC LIMIT 400").all(),
+        db.prepare("SELECT * FROM omnisaver_telemetry WHERE source != 'notification' ORDER BY created_at DESC LIMIT 400").all(),
         db.prepare("SELECT * FROM omnisaver_licenses").all(),
       ]);
 
@@ -345,7 +309,7 @@ export async function getDualChannelStats() {
       licensesList = fallbackStore.licenses;
     }
   } else {
-    eventsList = fallbackStore.events;
+    eventsList = fallbackStore.events.filter((e) => (e.source as string) !== "notification");
     licensesList = fallbackStore.licenses;
   }
 
@@ -431,16 +395,19 @@ export async function getDualChannelStats() {
   const proCount = proDeviceSet.size;
   const freeCount = Math.max(0, totalDevices - proCount);
 
-  // Map device custom names from telemetry
+  // Map device custom names from telemetry (eventsList is newest-first, so keep the FIRST/newest custom name)
   const deviceCustomNames = new Map<string, string>();
   for (const e of eventsList) {
     const meta = e.metadata || {};
     const devId = e.deviceId;
-    if (devId && meta.userName && typeof meta.userName === "string" && meta.userName.trim()) {
-      const trimmed = meta.userName.trim();
-      // Ignore legacy auto-generated "App User (xxxx)" strings
-      if (!/^App User \([a-z0-9]+\)$/i.test(trimmed)) {
-        deviceCustomNames.set(devId, trimmed);
+    if (devId && !deviceCustomNames.has(devId)) {
+      const rawCandidate = meta.userName || meta.name;
+      if (rawCandidate && typeof rawCandidate === "string" && rawCandidate.trim()) {
+        const trimmed = rawCandidate.trim();
+        // Ignore auto-generated "App User (xxxx)" or "Guest #XXXX" strings
+        if (!/^(App User \(|Guest #|Web Visitor|Mobile User)/i.test(trimmed)) {
+          deviceCustomNames.set(devId, trimmed);
+        }
       }
     }
   }
@@ -718,14 +685,38 @@ export async function getDualChannelStats() {
 export async function listLicenses(): Promise<ProLicense[]> {
   const db = getD1();
   const now = Date.now();
+  const nameByDevice = new Map<string, string>();
 
   if (db) {
     try {
-      const res = await db.prepare("SELECT * FROM omnisaver_licenses ORDER BY created_at DESC").all();
+      const [res, nameRes] = await Promise.all([
+        db.prepare("SELECT * FROM omnisaver_licenses ORDER BY created_at DESC").all(),
+        db
+          .prepare(
+            "SELECT device_id, metadata FROM omnisaver_telemetry WHERE source = 'mobile_app' AND device_id IS NOT NULL ORDER BY created_at DESC LIMIT 300"
+          )
+          .all(),
+      ]);
+
+      if (nameRes?.results) {
+        for (const r of nameRes.results as any[]) {
+          const dev = (r.device_id || "").trim().toUpperCase();
+          if (!dev || nameByDevice.has(dev)) continue;
+          try {
+            const meta = JSON.parse(r.metadata || "{}");
+            const candidate = (meta.userName || meta.name || "").trim();
+            if (candidate && !/^(App User \(|Guest #|Web Visitor|Mobile User)/i.test(candidate)) {
+              nameByDevice.set(dev, candidate);
+            }
+          } catch (_) {}
+        }
+      }
+
       if (res?.results) {
         return (res.results as any[]).map((l) => {
           const isExpired = Number(l.expires_at) < now;
           const status = l.status === "active" && isExpired ? "revoked" : l.status;
+          const devKey = (l.device_id || "").trim().toUpperCase();
           return {
             id: l.id,
             key: l.license_key,
@@ -737,6 +728,7 @@ export async function listLicenses(): Promise<ProLicense[]> {
             expiresAt: Number(l.expires_at) || 0,
             notes: l.tid_notes,
             tid: l.tid_notes,
+            customerName: nameByDevice.get(devKey),
           };
         });
       }
@@ -745,11 +737,22 @@ export async function listLicenses(): Promise<ProLicense[]> {
     }
   }
 
-  return fallbackStore.licenses.map((lic) => {
-    if (lic.status === "active" && lic.expiresAt < now) {
-      return { ...lic, status: "revoked" as const };
+  for (const e of fallbackStore.events) {
+    const dev = (e.deviceId || "").trim().toUpperCase();
+    if (!dev || nameByDevice.has(dev)) continue;
+    const candidate = (e.metadata?.userName || e.metadata?.name || "").trim();
+    if (candidate && !/^(App User \(|Guest #|Web Visitor|Mobile User)/i.test(candidate)) {
+      nameByDevice.set(dev, candidate);
     }
-    return lic;
+  }
+
+  return fallbackStore.licenses.map((lic) => {
+    const devKey = (lic.deviceId || "").trim().toUpperCase();
+    const customerName = nameByDevice.get(devKey);
+    if (lic.status === "active" && lic.expiresAt < now) {
+      return { ...lic, status: "revoked" as const, customerName };
+    }
+    return { ...lic, customerName };
   });
 }
 
@@ -1275,4 +1278,285 @@ export async function updateAppConfig(partial: Partial<AppRemoteConfig>): Promis
 
   fallbackStore.config = merged;
   return merged;
+}
+
+// ──────────────────────────────────────────
+// 4. DEVICE LICENSE SYNC & PUSH NOTIFICATIONS
+// ──────────────────────────────────────────
+
+export interface DeviceNotificationPayload {
+  id: string;
+  deviceId: string;
+  title: string;
+  body: string;
+  category: "system" | "announcement" | "download";
+  action?: string;
+  planType?: string;
+  expiresAt?: number;
+  createdAt: number;
+}
+
+export async function getDeviceLicenseStatus(deviceId: string): Promise<{
+  hasLicense: boolean;
+  isPro: boolean;
+  status: "active" | "pending" | "revoked" | "expired" | "none";
+  planType: ProPlanType | "free";
+  expiresAt?: number;
+  licenseKey?: string;
+}> {
+  const cleanDev = (deviceId || "").trim().toUpperCase();
+  if (!cleanDev) {
+    return { hasLicense: false, isPro: false, status: "none", planType: "free" };
+  }
+
+  const now = Date.now();
+  const db = getD1();
+  let matchingLicenses: any[] = [];
+
+  if (db) {
+    try {
+      const res = await db
+        .prepare(
+          "SELECT * FROM omnisaver_licenses WHERE UPPER(device_id) = ? ORDER BY expires_at DESC, created_at DESC"
+        )
+        .bind(cleanDev)
+        .all();
+      if (res?.results) {
+        matchingLicenses = res.results as any[];
+      }
+    } catch (err) {
+      console.warn("[D1 getDeviceLicenseStatus error]", err);
+    }
+  }
+
+  if (matchingLicenses.length === 0) {
+    matchingLicenses = fallbackStore.licenses
+      .filter((l) => (l.deviceId || "").trim().toUpperCase() === cleanDev)
+      .sort((a, b) => (b.expiresAt || 0) - (a.expiresAt || 0))
+      .map((l) => ({
+        id: l.id,
+        license_key: l.key,
+        device_id: l.deviceId,
+        plan_type: l.planType,
+        status: l.status,
+        expires_at: l.expiresAt,
+      }));
+  }
+
+  if (matchingLicenses.length === 0) {
+    return { hasLicense: false, isPro: false, status: "none", planType: "free" };
+  }
+
+  // Prefer active/pending non-expired license first
+  const activeLic = matchingLicenses.find(
+    (l) => (l.status === "active" || l.status === "pending") && Number(l.expires_at) > now
+  );
+  const lic = activeLic || matchingLicenses[0];
+  const expiresAt = Number(lic.expires_at) || 0;
+  const isExpired = expiresAt > 0 && now > expiresAt;
+
+  if ((lic.status === "active" || lic.status === "pending") && !isExpired) {
+    return {
+      hasLicense: true,
+      isPro: true,
+      status: lic.status,
+      planType: (lic.plan_type as ProPlanType) || "monthly",
+      expiresAt,
+      licenseKey: lic.license_key,
+    };
+  }
+
+  return {
+    hasLicense: true,
+    isPro: false,
+    status: isExpired ? "expired" : (lic.status as "revoked" | "expired") || "revoked",
+    planType: "free",
+    expiresAt,
+    licenseKey: lic.license_key,
+  };
+}
+
+export async function recordDeviceNotification(params: {
+  deviceId: string;
+  title: string;
+  body: string;
+  category?: "system" | "announcement" | "download";
+  action?: string;
+  planType?: string;
+  expiresAt?: number;
+}): Promise<DeviceNotificationPayload> {
+  const cleanDev = (params.deviceId || "ALL").trim().toUpperCase() || "ALL";
+  const now = Date.now();
+  const id = generateId("notif");
+  const payload: DeviceNotificationPayload = {
+    id,
+    deviceId: cleanDev,
+    title: params.title,
+    body: params.body,
+    category: params.category || "system",
+    action: params.action,
+    planType: params.planType,
+    expiresAt: params.expiresAt,
+    createdAt: now,
+  };
+
+  const db = getD1();
+  if (db) {
+    try {
+      await db
+        .prepare(
+          `INSERT INTO omnisaver_telemetry (id, source, event_type, platform, device_id, metadata, created_at)
+           VALUES (?, 'notification', ?, 'mobile-app', ?, ?, ?)`
+        )
+        .bind(id, params.action || "pro_update", cleanDev, JSON.stringify(payload), now)
+        .run();
+      return payload;
+    } catch (err) {
+      console.warn("[D1 recordDeviceNotification error]", err);
+    }
+  }
+
+  fallbackStore.events.unshift({
+    id,
+    timestamp: new Date(now).toISOString(),
+    source: "notification" as any,
+    action: (params.action || "pro_update") as any,
+    platform: "mobile-app",
+    deviceId: cleanDev,
+    ip: "127.0.0.1",
+    country: "System",
+    city: "",
+    status: "SUCCESS",
+    details: params.title,
+    metadata: payload,
+  });
+  return payload;
+}
+
+export async function getDeviceNotifications(deviceId?: string): Promise<DeviceNotificationPayload[]> {
+  const cleanDev = deviceId ? deviceId.trim().toUpperCase() : "";
+  const db = getD1();
+
+  if (db) {
+    try {
+      const res = cleanDev
+        ? await db
+            .prepare(
+              `SELECT * FROM omnisaver_telemetry
+               WHERE source = 'notification' AND (UPPER(device_id) = ? OR device_id = 'ALL')
+               ORDER BY created_at DESC LIMIT 25`
+            )
+            .bind(cleanDev)
+            .all()
+        : await db
+            .prepare(
+              `SELECT * FROM omnisaver_telemetry
+               WHERE source = 'notification' AND device_id = 'ALL'
+               ORDER BY created_at DESC LIMIT 25`
+            )
+            .all();
+
+      if (res?.results) {
+        return (res.results as any[]).map((r) => {
+          let meta: any = {};
+          try {
+            meta = JSON.parse(r.metadata || "{}");
+          } catch (_) {}
+          return {
+            id: meta.id || r.id,
+            deviceId: r.device_id || "ALL",
+            title: meta.title || "OmniSaver Update",
+            body: meta.body || "",
+            category: meta.category || "system",
+            action: meta.action || r.event_type,
+            planType: meta.planType,
+            expiresAt: meta.expiresAt,
+            createdAt: Number(meta.createdAt || r.created_at) || Date.now(),
+          };
+        });
+      }
+    } catch (err) {
+      console.warn("[D1 getDeviceNotifications error]", err);
+    }
+  }
+
+  return fallbackStore.events
+    .filter(
+      (e) =>
+        (e.source as string) === "notification" &&
+        (!cleanDev ? e.deviceId === "ALL" : e.deviceId === cleanDev || e.deviceId === "ALL")
+    )
+    .slice(0, 25)
+    .map((e) => ({
+      id: e.metadata?.id || e.id,
+      deviceId: e.deviceId || "ALL",
+      title: e.metadata?.title || e.details || "OmniSaver Update",
+      body: e.metadata?.body || "",
+      category: e.metadata?.category || "system",
+      action: e.metadata?.action,
+      planType: e.metadata?.planType,
+      expiresAt: e.metadata?.expiresAt,
+      createdAt: e.metadata?.createdAt || new Date(e.timestamp).getTime(),
+    }));
+}
+
+export async function sendExpoPushToDevice(
+  deviceId: string,
+  title: string,
+  body: string,
+  data?: Record<string, any>
+): Promise<void> {
+  const cleanDev = (deviceId || "").trim().toUpperCase();
+  if (!cleanDev) return;
+
+  let pushToken: string | null = null;
+  const db = getD1();
+
+  if (db) {
+    try {
+      const res = await db
+        .prepare(
+          `SELECT metadata FROM omnisaver_telemetry
+           WHERE UPPER(device_id) = ? AND source = 'mobile_app' AND metadata LIKE '%expoPushToken%'
+           ORDER BY created_at DESC LIMIT 1`
+        )
+        .bind(cleanDev)
+        .first();
+      if (res && (res as any).metadata) {
+        const meta = JSON.parse((res as any).metadata);
+        if (typeof meta.expoPushToken === "string" && meta.expoPushToken.startsWith("ExponentPushToken[")) {
+          pushToken = meta.expoPushToken;
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (!pushToken) {
+    const ev = fallbackStore.events.find(
+      (e) =>
+        e.deviceId?.toUpperCase() === cleanDev &&
+        typeof e.metadata?.expoPushToken === "string" &&
+        e.metadata.expoPushToken.startsWith("ExponentPushToken[")
+    );
+    if (ev) pushToken = ev.metadata!.expoPushToken;
+  }
+
+  if (!pushToken) return;
+
+  try {
+    await fetch("https://exp.host/--/api/v2/push/send", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        to: pushToken,
+        sound: "default",
+        title,
+        body,
+        data: data || {},
+      }),
+    });
+  } catch (_) {}
 }

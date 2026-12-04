@@ -1,6 +1,6 @@
 {
   "name": "media-downloader",
-  "version": "1.0.20",
+  "version": "1.0.21",
   "main": "index.ts",
   "engines": {
     "node": ">=22.0.0"

@@ -60,16 +60,14 @@ const versionManifest = {
   mandatory: false,
   downloadUrl: 'https://looknow.cyou/api/download/apk',
   changelog: [
-    `OmniSaver v${newVersion} - Luxury User Edition by Lakho's Team`,
-    'Editable Custom Name & Guest ID with 1-tap clipboard copying',
-    'Subscription Remaining Time Countdown (Days / Hours remaining banner)',
-    'Dedicated User Profile Modal with direct WhatsApp VIP Support Desk',
-    'Luxury Obsidian Gold PRO Header Badge with metallic VIP styling',
-    'Crisp Vector Iconography across all screens (zero Unicode emojis)',
-    'Secure In-App TID Activation: 24-hour instant grace period and anti-duplicate protection',
-    'Real-Time Dual-Host Telemetry & Active Device Tracking (Cloudflare D1)',
-    'Enhanced In-App Browser & Instagram Private Reel Interceptor',
-    'Self-Healing In-App APK Updater with one-tap installation'
+    `OmniSaver v${newVersion} - Launch Edition by Lakho's Team`,
+    'Live PRO license sync & instant OS/in-app notifications on Admin approval or +30d extension',
+    'Unified Device ID & real custom user name sync across app and Admin dashboard',
+    'Upgraded native mobile UI with unified Extractor Card & Quick Action Tiles',
+    'Live Active Download progress strip on Home & compact responsive Header for small screens',
+    'Enhanced Alerts screen with pull-to-refresh, relative timestamps & zero dummy data',
+    'Real-time background downloads with MB/s speed and remaining MB tracking',
+    'Self-healing in-app APK updater with one-tap installation'
   ]
 };
 fs.writeFileSync(versionJsonPath, JSON.stringify(versionManifest, null, 2) + '\n', 'utf8');
