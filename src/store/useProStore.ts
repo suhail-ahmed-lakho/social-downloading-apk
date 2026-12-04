@@ -5,7 +5,14 @@ import {
   fetchRemoteAppConfig,
   sendMobileTelemetry,
   getCachedRemoteConfig,
+  fetchDeviceLicenseStatus,
 } from '../services/api/backendClient';
+import {
+  dispatchLocalNotification,
+  addInAppNotification,
+  hasNotificationInInbox,
+  CHANNELS,
+} from '../services/notifications/notificationService';
 
 export type ProPlanType = 'free' | 'monthly' | 'quarterly' | 'yearly';
 
@@ -457,7 +464,7 @@ export async function initializeProStore(): Promise<ProState> {
 
     emitState();
 
-    // Background: fetch remote app config & send heartbeat telemetry
+    // Background: fetch remote app config, send heartbeat telemetry, and sync live license/notifications
     fetchRemoteAppConfig().catch(() => {});
     sendMobileTelemetry({
       action: 'heartbeat',
@@ -466,6 +473,7 @@ export async function initializeProStore(): Promise<ProState> {
       isPro: proState.isPro,
       details: `OmniSaver App Launch (${proState.isPro ? 'PRO' : 'FREE'}) - ${proState.userName}`,
     }).catch(() => {});
+    void syncLicenseWithBackend();
 
     return { ...proState };
   } catch (err) {
@@ -703,6 +711,138 @@ export function buildPaymentProofWhatsAppUrl(params: {
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
 }
 
+let isSyncingLicense = false;
+
+// Sync live PRO license status, expiry time & admin notifications from central server
+export async function syncLicenseWithBackend(): Promise<{
+  updated: boolean;
+  isPro: boolean;
+  expiryTimestamp: number | null;
+}> {
+  if (!proState.deviceId || proState.deviceId === 'OMNI-LOAD-ING0' || isSyncingLicense) {
+    return { updated: false, isPro: proState.isPro, expiryTimestamp: proState.expiryTimestamp };
+  }
+
+  isSyncingLicense = true;
+  try {
+    const syncData = await fetchDeviceLicenseStatus(proState.deviceId);
+    if (!syncData || !syncData.success) {
+      return { updated: false, isPro: proState.isPro, expiryTimestamp: proState.expiryTimestamp };
+    }
+
+    let stateChanged = false;
+    const prevIsPro = proState.isPro;
+    const prevExpiry = proState.expiryTimestamp || 0;
+    const serverExpiry = syncData.expiresAt || 0;
+
+    // 1. Process server notifications (Admin approve, +30 days extend, revoke, etc.)
+    const serverNotifs = Array.isArray(syncData.notifications) ? syncData.notifications : [];
+    let dispatchedServerNotif = false;
+
+    for (const n of serverNotifs) {
+      if (!n?.id || !n?.title) continue;
+      if (!hasNotificationInInbox(n.id)) {
+        addInAppNotification({
+          id: n.id,
+          title: n.title,
+          body: n.body || '',
+          category: n.category || 'system',
+          createdAt: n.createdAt || Date.now(),
+        });
+        // Trigger real OS system notification banner for new license updates
+        if (!dispatchedServerNotif) {
+          dispatchedServerNotif = true;
+          void dispatchLocalNotification({
+            title: n.title,
+            body: n.body || '',
+            category: n.category || 'system',
+            channelId: CHANNELS.ANNOUNCEMENTS,
+            alsoAddToInbox: false,
+          });
+        }
+      }
+    }
+
+    // 2. Sync PRO status & expiry time
+    if (syncData.hasLicense && syncData.isPro && serverExpiry > Date.now()) {
+      const timeExtended = serverExpiry > prevExpiry + 60_000;
+      const planChanged = syncData.planType !== proState.planType;
+      const newlyActivated = !prevIsPro;
+
+      if (newlyActivated || timeExtended || planChanged) {
+        proState = {
+          ...proState,
+          isPro: true,
+          planType: syncData.planType || 'monthly',
+          expiryTimestamp: serverExpiry,
+          licenseKey: syncData.licenseKey || proState.licenseKey,
+        };
+        stateChanged = true;
+
+        try {
+          await Promise.all([
+            AsyncStorage.setItem(STORAGE_KEYS.IS_PRO, 'true'),
+            AsyncStorage.setItem(STORAGE_KEYS.PLAN_TYPE, proState.planType),
+            AsyncStorage.setItem(STORAGE_KEYS.EXPIRY, String(serverExpiry)),
+            ...(proState.licenseKey ? [AsyncStorage.setItem(STORAGE_KEYS.LICENSE_KEY, proState.licenseKey)] : []),
+          ]);
+        } catch {}
+
+        // Fallback local notification if server didn't send an explicit notification item
+        if (!dispatchedServerNotif) {
+          const remaining = calculateRemainingTime(serverExpiry);
+          void dispatchLocalNotification({
+            title: newlyActivated ? '⚡ VIP PRO Activated!' : '🎉 VIP PRO Time Updated!',
+            body: `Your ${proState.planType.toUpperCase()} VIP pass is active (${remaining.formatted}).`,
+            category: 'system',
+            channelId: CHANNELS.ANNOUNCEMENTS,
+            alsoAddToInbox: true,
+          });
+        }
+      }
+    } else if (syncData.hasLicense && !syncData.isPro && prevIsPro) {
+      // License was revoked or expired on server
+      proState = {
+        ...proState,
+        isPro: false,
+        planType: 'free',
+        expiryTimestamp: null,
+        licenseKey: null,
+      };
+      stateChanged = true;
+
+      try {
+        await Promise.all([
+          AsyncStorage.setItem(STORAGE_KEYS.IS_PRO, 'false'),
+          AsyncStorage.setItem(STORAGE_KEYS.PLAN_TYPE, 'free'),
+          AsyncStorage.removeItem(STORAGE_KEYS.EXPIRY),
+          AsyncStorage.removeItem(STORAGE_KEYS.LICENSE_KEY),
+        ]);
+      } catch {}
+
+      if (!dispatchedServerNotif) {
+        void dispatchLocalNotification({
+          title: '⚠️ VIP PRO Status Ended',
+          body: 'Your PRO subscription has expired or was deactivated.',
+          category: 'system',
+          channelId: CHANNELS.ANNOUNCEMENTS,
+          alsoAddToInbox: true,
+        });
+      }
+    }
+
+    if (stateChanged) {
+      emitState();
+    }
+
+    return { updated: stateChanged, isPro: proState.isPro, expiryTimestamp: proState.expiryTimestamp };
+  } catch {
+    return { updated: false, isPro: proState.isPro, expiryTimestamp: proState.expiryTimestamp };
+  } finally {
+    isSyncingLicense = false;
+  }
+}
+
 // React Hook
 export function useProStore(): ProState & {
   activateKey: typeof activateLicenseKey;
@@ -711,6 +851,7 @@ export function useProStore(): ProState & {
   canCapture: typeof canPerformPrivateCapture;
   setUserName: typeof updateUserName;
   resetToGuestName: typeof resetToGuestName;
+  syncLicense: typeof syncLicenseWithBackend;
   remainingTime: RemainingTimeInfo;
   planMeta: ReturnType<typeof getPlanDisplayMeta>;
 } {
@@ -734,6 +875,7 @@ export function useProStore(): ProState & {
     canCapture: canPerformPrivateCapture,
     setUserName: updateUserName,
     resetToGuestName,
+    syncLicense: syncLicenseWithBackend,
     remainingTime: calculateRemainingTime(state.expiryTimestamp),
     planMeta: getPlanDisplayMeta(state.planType, state.isPro, state.expiryTimestamp),
   };

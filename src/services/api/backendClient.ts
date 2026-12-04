@@ -1,5 +1,7 @@
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getOrCreateUserId } from '../telemetry/appAnalytics';
+import { CURRENT_APP_VERSION } from '../../config/updateConfig';
 
 export const PRIMARY_BACKEND_URL = 'https://social-downloading-apk.suhaillakho3.workers.dev';
 export const FALLBACK_BACKEND_URL = 'https://looknow.cyou';
@@ -168,10 +170,25 @@ export async function sendMobileTelemetry(payload: {
   isPro?: boolean;
   details?: string;
   appVersion?: string;
+  expoPushToken?: string | null;
   metadata?: Record<string, any>;
 }): Promise<void> {
   try {
     const devId = payload.deviceId || (await getOrCreateUserId());
+    let resolvedName = payload.userName;
+    if (!resolvedName) {
+      try {
+        const saved = await AsyncStorage.getItem('@omnisaver_pro_user_name_v1');
+        if (saved && saved.trim()) resolvedName = saved.trim();
+      } catch {}
+    }
+    let pushToken = payload.expoPushToken;
+    if (!pushToken) {
+      try {
+        pushToken = await AsyncStorage.getItem('@omnisaver_expo_push_token_v1');
+      } catch {}
+    }
+
     void fetchBackendWithFallback(
       '/api/app/telemetry',
       {
@@ -181,14 +198,60 @@ export async function sendMobileTelemetry(payload: {
         },
         body: JSON.stringify({
           source: 'mobile_app',
-          appVersion: payload.appVersion || '1.0.18',
+          appVersion: payload.appVersion || CURRENT_APP_VERSION,
           os: Platform.OS,
           ...payload,
           deviceId: devId,
-          userName: payload.userName || undefined,
+          userName: resolvedName || undefined,
+          expoPushToken: pushToken || undefined,
         }),
       },
       5000
     ).catch(() => {});
   } catch (_) {}
+}
+
+export interface ServerDeviceNotification {
+  id: string;
+  deviceId: string;
+  title: string;
+  body: string;
+  category: 'system' | 'announcement' | 'download';
+  action?: string;
+  planType?: string;
+  expiresAt?: number;
+  createdAt: number;
+}
+
+export interface DeviceLicenseSyncResponse {
+  success: boolean;
+  hasLicense: boolean;
+  isPro: boolean;
+  status: 'active' | 'pending' | 'revoked' | 'expired' | 'none';
+  planType: 'free' | 'monthly' | 'quarterly' | 'yearly';
+  expiresAt?: number;
+  licenseKey?: string;
+  notifications?: ServerDeviceNotification[];
+}
+
+// Sync live PRO license status & device notifications from central backend
+export async function fetchDeviceLicenseStatus(deviceId: string): Promise<DeviceLicenseSyncResponse | null> {
+  try {
+    const devId = (deviceId || (await getOrCreateUserId())).trim();
+    const res = await fetchBackendWithFallback(
+      `/api/app/license/status?deviceId=${encodeURIComponent(devId)}`,
+      {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'OmniSaver-Mobile-App',
+        },
+      },
+      6000
+    );
+    if (res.ok) {
+      return (await res.json()) as DeviceLicenseSyncResponse;
+    }
+  } catch (_) {}
+  return null;
 }

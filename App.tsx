@@ -12,6 +12,7 @@ import {
   LogBox,
   ActivityIndicator,
   StatusBar as RNStatusBar,
+  AppState,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -38,7 +39,7 @@ import { OpeningSplashScreen } from './src/components/OpeningSplashScreen';
 import { UpdateModal } from './src/components/UpdateModal';
 import { AdBannerSlot } from './src/components/AdBannerSlot';
 import { ProUpgradeModal } from './src/components/ProUpgradeModal';
-import { useProStore } from './src/store/useProStore';
+import { useProStore, syncLicenseWithBackend } from './src/store/useProStore';
 import { COLORS } from './src/theme/colors';
 import { MediaMetadata, PlatformType, QualityOption, DownloadHistoryItem } from './src/types';
 import {
@@ -158,9 +159,26 @@ export default function App() {
       void handleCheckForUpdates(false);
     }, 2000);
 
+    // Sync PRO license & notifications whenever app returns to foreground
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void syncLicenseWithBackend();
+        void checkClipboard();
+      }
+    });
+
+    // Live 25s pulse sync while app is open in foreground
+    const liveSyncInterval = setInterval(() => {
+      if (AppState.currentState === 'active') {
+        void syncLicenseWithBackend();
+      }
+    }, 25000);
+
     return () => {
       unsubCompleted();
       clearTimeout(updateTimer);
+      appStateSub.remove();
+      clearInterval(liveSyncInterval);
     };
   }, []);
 
@@ -597,28 +615,47 @@ export default function App() {
               />
             )}
 
-            {/* Quick Engine Capabilities Grid */}
+            {/* Native Mobile Quick Utility Tiles */}
             {!currentMedia && (
               <View style={styles.capabilitiesContainer}>
                 <View style={styles.capabilitiesRow}>
-                  <View style={styles.capabilityBadge}>
-                    <Ionicons name="film-outline" size={15} color={COLORS.accentPrimary} />
-                    <Text style={styles.capabilityText}>4K & 1080p Ultra HD</Text>
-                  </View>
-                  <View style={styles.capabilityBadge}>
-                    <Ionicons name="musical-notes-outline" size={15} color="#38BDF8" />
-                    <Text style={styles.capabilityText}>320k Lossless MP3</Text>
-                  </View>
-                </View>
-                <View style={styles.capabilitiesRow}>
-                  <View style={styles.capabilityBadge}>
-                    <Ionicons name="shield-checkmark-outline" size={15} color="#10B981" />
-                    <Text style={styles.capabilityText}>Zero Watermarks</Text>
-                  </View>
-                  <View style={styles.capabilityBadge}>
-                    <Ionicons name="images-outline" size={15} color="#F59E0B" />
-                    <Text style={styles.capabilityText}>Instant Gallery Sync</Text>
-                  </View>
+                  <TouchableOpacity
+                    style={styles.capabilityBadge}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setActiveTab('queue');
+                    }}
+                  >
+                    <View style={[styles.tileIconPill, { backgroundColor: 'rgba(255, 94, 58, 0.14)' }]}>
+                      <Ionicons name="cloud-download-outline" size={16} color={COLORS.accentPrimary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.capabilityText}>Active Queue</Text>
+                      <Text style={styles.capabilitySub}>
+                        {queue.activeCount > 0 ? `${queue.activeCount} downloading` : 'Ready'}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.capabilityBadge}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setActiveTab('history');
+                    }}
+                  >
+                    <View style={[styles.tileIconPill, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
+                      <Ionicons name="folder-open-outline" size={16} color="#10B981" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.capabilityText}>Saved Vault</Text>
+                      <Text style={styles.capabilitySub}>
+                        {historyItems.length} {historyItems.length === 1 ? 'file' : 'files'}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
                 </View>
               </View>
             )}
@@ -629,7 +666,7 @@ export default function App() {
                 <View style={styles.sectionHeader}>
                   <View style={styles.sectionTitleRow}>
                     <Ionicons name="time-outline" size={15} color={COLORS.accentPrimary} />
-                    <Text style={styles.sectionTitle}>RECENT DOWNLOADS</Text>
+                    <Text style={styles.sectionTitle}>RECENTLY SAVED</Text>
                   </View>
                   <TouchableOpacity
                     onPress={() => {
@@ -638,7 +675,7 @@ export default function App() {
                     }}
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   >
-                    <Text style={styles.seeAllText}>See All ({historyItems.length}) ›</Text>
+                    <Text style={styles.seeAllText}>View All ({historyItems.length}) ›</Text>
                   </TouchableOpacity>
                 </View>
                 <ScrollView
@@ -646,7 +683,7 @@ export default function App() {
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.recentCarousel}
                 >
-                  {historyItems.slice(0, 5).map((item) => (
+                  {historyItems.slice(0, 6).map((item) => (
                     <TouchableOpacity
                       key={item.id}
                       style={styles.recentCard}
@@ -671,47 +708,6 @@ export default function App() {
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
-              </View>
-            )}
-
-            {/* Platform Quick Guides Showcase */}
-            {!currentMedia && (
-              <View style={styles.platformShowcase}>
-                <View style={styles.showcaseCard}>
-                  <View style={[styles.showcaseIconWrap, { backgroundColor: 'rgba(255, 0, 0, 0.12)', borderColor: 'rgba(255, 0, 0, 0.25)' }]}>
-                    <Ionicons name="logo-youtube" size={18} color="#FF0000" />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.showcaseTitle}>YouTube & Shorts</Text>
-                    <Text style={styles.showcaseSub}>
-                      Extract 1080p/720p MP4 or convert audio to 320kbps MP3 directly
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.showcaseCard}>
-                  <View style={[styles.showcaseIconWrap, { backgroundColor: 'rgba(0, 242, 254, 0.12)', borderColor: 'rgba(0, 242, 254, 0.25)' }]}>
-                    <Ionicons name="videocam-outline" size={18} color={COLORS.tiktokCyan} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.showcaseTitle}>TikTok (Clean HD)</Text>
-                    <Text style={styles.showcaseSub}>
-                      Clean video extraction with author watermark removed automatically
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.showcaseCard}>
-                  <View style={[styles.showcaseIconWrap, { backgroundColor: 'rgba(230, 0, 35, 0.12)', borderColor: 'rgba(230, 0, 35, 0.25)' }]}>
-                    <Ionicons name="logo-pinterest" size={18} color="#E60023" />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.showcaseTitle}>Pinterest (Video & HD Pins)</Text>
-                    <Text style={styles.showcaseSub}>
-                      Save crystal-clear 720p MP4 videos and full-resolution uncompressed photos
-                    </Text>
-                  </View>
-                </View>
               </View>
             )}
 
@@ -998,15 +994,27 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.cardBg,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: 12,
-    borderRadius: 12,
-    gap: 8,
+    borderRadius: 16,
+    gap: 10,
+  },
+  tileIconPill: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   capabilityText: {
     color: COLORS.textPrimary,
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  capabilitySub: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    marginTop: 1,
   },
   recentSection: {
     marginBottom: 20,

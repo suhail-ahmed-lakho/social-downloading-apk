@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -39,6 +39,28 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(pro.userName);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  useEffect(() => {
+    if (visible) {
+      void pro.syncLicense();
+    }
+  }, [visible]);
+
+  const handleManualSync = async () => {
+    setIsSyncing(true);
+    try {
+      await Haptics.selectionAsync();
+      const res = await pro.syncLicense();
+      if (res.updated) {
+        Alert.alert('Synced!', 'Your VIP subscription status & remaining time have been updated.');
+      } else {
+        Alert.alert('Up to Date', 'Your account is already synced with the server.');
+      }
+    } finally {
+      setIsSyncing(false);
+    }
+  };
 
   const remaining = calculateRemainingTime(pro.expiryTimestamp);
   const planMeta = getPlanDisplayMeta(pro.planType, pro.isPro, pro.expiryTimestamp);
@@ -150,7 +172,18 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             </View>
             <Text style={styles.topSubtitle}>Identity & Subscription Status</Text>
           </View>
-          <View style={{ width: 36 }} />
+          <TouchableOpacity
+            onPress={() => void handleManualSync()}
+            style={styles.closeBtn}
+            activeOpacity={0.7}
+            disabled={isSyncing}
+          >
+            <Ionicons
+              name={isSyncing ? 'sync' : 'refresh-outline'}
+              size={20}
+              color={COLORS.accentPrimary}
+            />
+          </TouchableOpacity>
         </View>
 
         <ScrollView

@@ -97,10 +97,9 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
                 <View style={[styles.iconBox, isActive && styles.iconBoxActive]}>
                   <Ionicons
                     name={isActive ? tab.activeIcon : tab.icon}
-                    size={22}
+                    size={21}
                     color={isActive ? COLORS.accentPrimary : '#94A3B8'}
                   />
-                  {isActive && <View style={styles.activeIndicatorDot} />}
                 </View>
 
                 {typeof tab.badgeCount === 'number' && tab.badgeCount > 0 ? (
@@ -160,29 +159,21 @@ const styles = StyleSheet.create({
   tabButtonActive: {},
   iconContainer: {
     position: 'relative',
-    width: 48,
-    height: 32,
-    marginBottom: 3,
+    width: 54,
+    height: 30,
+    marginBottom: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconBox: {
-    width: 48,
-    height: 32,
-    borderRadius: 16,
+    width: 54,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconBoxActive: {
-    backgroundColor: 'rgba(255, 94, 58, 0.12)',
-  },
-  activeIndicatorDot: {
-    position: 'absolute',
-    bottom: 2,
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: COLORS.accentPrimary,
+    backgroundColor: 'rgba(255, 94, 58, 0.16)',
   },
   tabLabel: {
     color: '#64748B',

@@ -193,11 +193,14 @@ async function readPermissionState(): Promise<{ status: NotificationPermissionSt
   }
 }
 
-export async function checkRemoteAnnouncements(): Promise<void> {
+export async function checkRemoteAnnouncements(deviceId?: string): Promise<void> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3500);
-    const res = await fetch(REMOTE_NOTICES_URL, {
+    const url = deviceId
+      ? `${REMOTE_NOTICES_URL}?deviceId=${encodeURIComponent(deviceId)}`
+      : REMOTE_NOTICES_URL;
+    const res = await fetch(url, {
       method: 'GET',
       headers: { Accept: 'application/json' },
       signal: controller.signal,
@@ -215,7 +218,7 @@ export async function checkRemoteAnnouncements(): Promise<void> {
           id: String(entry.id || entry.title),
           title: String(entry.title),
           body: String(entry.body),
-          category: 'announcement',
+          category: entry.category === 'system' ? 'system' : 'announcement',
           createdAt: entry.createdAt ? Number(new Date(entry.createdAt)) || Date.now() : Date.now(),
           ctaUrl: typeof entry.ctaUrl === 'string' ? entry.ctaUrl : undefined,
         });
@@ -224,6 +227,10 @@ export async function checkRemoteAnnouncements(): Promise<void> {
   } catch {
     // Remote notification feed is optional; ignore offline/404 gracefully
   }
+}
+
+export function hasNotificationInInbox(id: string): boolean {
+  return state.items.some((i) => i.id === id);
 }
 
 export async function initializeNotifications(): Promise<NotificationState> {
