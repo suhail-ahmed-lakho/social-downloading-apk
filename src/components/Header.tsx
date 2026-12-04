@@ -35,40 +35,37 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Top App Bar */}
       <View style={styles.topRow}>
         <View style={styles.brandRow}>
-          <AppLogo size={36} />
-          <View>
-            <View style={styles.titleRow}>
-              <Text style={styles.titleMain}>Omni</Text>
-              <Text style={styles.titleAccent}>Saver</Text>
-              {isPro ? (
-                <TouchableOpacity
-                  testID="header-vip-pro-badge"
-                  style={styles.activeVipBtn}
-                  onPress={onOpenProUpgrade}
-                  activeOpacity={0.8}
+          <AppLogo size={34} />
+          <View style={styles.titleRow}>
+            <Text style={styles.titleMain}>Omni</Text>
+            <Text style={styles.titleAccent}>Saver</Text>
+            {isPro ? (
+              <TouchableOpacity
+                testID="header-vip-pro-badge"
+                style={styles.activeVipBtn}
+                onPress={onOpenProUpgrade}
+                activeOpacity={0.8}
+              >
+                <LinearGradient
+                  colors={['#F59E0B', '#D97706', '#92400E']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.activeVipGradient}
                 >
-                  <LinearGradient
-                    colors={['#F59E0B', '#D97706', '#92400E']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.activeVipGradient}
-                  >
-                    <MaterialCommunityIcons name="crown" size={11} color="#FFFBEB" />
-                    <Text style={styles.activeVipText}>VIP PRO</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-              ) : onOpenProUpgrade ? (
-                <TouchableOpacity
-                  testID="header-go-pro-btn"
-                  style={styles.freePill}
-                  onPress={onOpenProUpgrade}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.freePillText}>FREE</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-            <Text style={styles.subtitleText}>Universal HD & Audio Downloader</Text>
+                  <MaterialCommunityIcons name="crown" size={11} color="#FFFBEB" />
+                  <Text style={styles.activeVipText}>VIP</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            ) : onOpenProUpgrade ? (
+              <TouchableOpacity
+                testID="header-go-pro-btn"
+                style={styles.freePill}
+                onPress={onOpenProUpgrade}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.freePillText}>FREE</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         </View>
 

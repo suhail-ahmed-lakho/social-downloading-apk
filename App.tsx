@@ -521,59 +521,101 @@ export default function App() {
               onSelect={setSelectedPlatform}
             />
 
-            {/* URL Input Bar & Instant Paste */}
-            <UrlInputBar
-              url={url}
-              onChangeUrl={(newUrl) => {
-                setUrl(newUrl);
-                if (!newUrl) {
-                  setCurrentMedia(null);
-                }
-              }}
-              onSubmit={handleFetchMedia}
-              isLoading={isAnalyzing}
-            />
-
-            {/* Dedicated Instagram In-App Browser Action Button */}
-            <TouchableOpacity
-              style={styles.instagramBrowserBanner}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setBrowserInitialUrl(url.trim() || 'https://www.instagram.com');
-                setShowInstagramBrowser(true);
-              }}
-              activeOpacity={0.88}
-            >
-              <LinearGradient
-                colors={['#171B28', '#101420']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.instagramCardGradient}
-              >
-                <LinearGradient
-                  colors={COLORS.instagramGradient}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.igIconBox}
-                >
-                  <FontAwesome5 name="instagram" size={18} color="#FFFFFF" />
-                </LinearGradient>
-                <View style={{ flex: 1 }}>
-                  <View style={styles.igHeaderRow}>
-                    <Text style={styles.igBannerTitle}>Instagram In-App Browser</Text>
-                    <View style={styles.igBadge}>
-                      <Text style={styles.igBadgeText}>PRO</Text>
-                    </View>
+            {/* Unified Native Extractor Card */}
+            <View style={styles.extractorHeroCard}>
+              <View style={styles.extractorCardHeader}>
+                <Text style={styles.extractorCardTitle}>Download Video or MP3</Text>
+                <View style={styles.extractorBadgesRow}>
+                  <View style={styles.miniQualityTag}>
+                    <Text style={styles.miniQualityTagText}>4K UHD</Text>
                   </View>
-                  <Text style={styles.igBannerSub}>
-                    Browse, watch & capture private reels or stories in 1 tap
-                  </Text>
+                  <View style={styles.miniQualityTag}>
+                    <Text style={styles.miniQualityTagText}>320k MP3</Text>
+                  </View>
                 </View>
-                <View style={styles.igArrowCircle}>
-                  <Ionicons name="chevron-forward" size={16} color={COLORS.textSecondary} />
+              </View>
+
+              <UrlInputBar
+                url={url}
+                onChangeUrl={(newUrl) => {
+                  setUrl(newUrl);
+                  if (!newUrl) {
+                    setCurrentMedia(null);
+                  }
+                }}
+                onSubmit={handleFetchMedia}
+                isLoading={isAnalyzing}
+              />
+            </View>
+
+            {/* Native 2-Column Quick Action Tiles */}
+            {!currentMedia && (
+              <View style={styles.capabilitiesContainer}>
+                <View style={styles.capabilitiesRow}>
+                  <TouchableOpacity
+                    style={styles.capabilityBadge}
+                    activeOpacity={0.82}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setBrowserInitialUrl(url.trim() || 'https://www.instagram.com');
+                      setShowInstagramBrowser(true);
+                    }}
+                  >
+                    <LinearGradient
+                      colors={COLORS.instagramGradient}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={styles.tileIconPill}
+                    >
+                      <FontAwesome5 name="instagram" size={15} color="#FFFFFF" />
+                    </LinearGradient>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.capabilityText}>IG Browser</Text>
+                      <Text style={styles.capabilitySub} numberOfLines={1}>
+                        Private Reels
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.capabilityBadge}
+                    activeOpacity={0.82}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setActiveTab(queue.activeCount > 0 ? 'queue' : 'history');
+                    }}
+                  >
+                    <View
+                      style={[
+                        styles.tileIconPill,
+                        {
+                          backgroundColor:
+                            queue.activeCount > 0
+                              ? 'rgba(255, 94, 58, 0.16)'
+                              : 'rgba(16, 185, 129, 0.16)',
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name={queue.activeCount > 0 ? 'cloud-download' : 'folder-open'}
+                        size={16}
+                        color={queue.activeCount > 0 ? COLORS.accentPrimary : '#10B981'}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.capabilityText}>
+                        {queue.activeCount > 0 ? 'Active Queue' : 'Saved Vault'}
+                      </Text>
+                      <Text style={styles.capabilitySub} numberOfLines={1}>
+                        {queue.activeCount > 0
+                          ? `${queue.activeCount} downloading`
+                          : `${historyItems.length} ${historyItems.length === 1 ? 'file' : 'files'}`}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
                 </View>
-              </LinearGradient>
-            </TouchableOpacity>
+              </View>
+            )}
 
             {/* Real-time Analyzing / Loading Feedback Card */}
             {isAnalyzing && (
@@ -613,51 +655,6 @@ export default function App() {
                 defaultFormatTab={selectedPlatform === 'youtube_music' ? 'audio' : 'video'}
                 onOpenProUpgrade={() => setShowProUpgradeModal(true)}
               />
-            )}
-
-            {/* Native Mobile Quick Utility Tiles */}
-            {!currentMedia && (
-              <View style={styles.capabilitiesContainer}>
-                <View style={styles.capabilitiesRow}>
-                  <TouchableOpacity
-                    style={styles.capabilityBadge}
-                    activeOpacity={0.8}
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      setActiveTab('queue');
-                    }}
-                  >
-                    <View style={[styles.tileIconPill, { backgroundColor: 'rgba(255, 94, 58, 0.14)' }]}>
-                      <Ionicons name="cloud-download-outline" size={16} color={COLORS.accentPrimary} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.capabilityText}>Active Queue</Text>
-                      <Text style={styles.capabilitySub}>
-                        {queue.activeCount > 0 ? `${queue.activeCount} downloading` : 'Ready'}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.capabilityBadge}
-                    activeOpacity={0.8}
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      setActiveTab('history');
-                    }}
-                  >
-                    <View style={[styles.tileIconPill, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
-                      <Ionicons name="folder-open-outline" size={16} color="#10B981" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.capabilityText}>Saved Vault</Text>
-                      <Text style={styles.capabilitySub}>
-                        {historyItems.length} {historyItems.length === 1 ? 'file' : 'files'}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                </View>
-              </View>
             )}
 
             {/* Recent Downloads Horizontal Carousel */}
@@ -977,6 +974,53 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  extractorHeroCard: {
+    marginHorizontal: 20,
+    marginBottom: 14,
+    paddingTop: 14,
+    paddingBottom: 2,
+    borderRadius: 22,
+    backgroundColor: '#151926',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
+    elevation: 5,
+  },
+  extractorCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    marginBottom: 10,
+  },
+  extractorCardTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    letterSpacing: -0.2,
+  },
+  extractorBadgesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  miniQualityTag: {
+    backgroundColor: 'rgba(255, 94, 58, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 94, 58, 0.25)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  miniQualityTagText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: COLORS.accentPrimary,
+    letterSpacing: 0.3,
   },
   capabilitiesContainer: {
     marginHorizontal: 20,

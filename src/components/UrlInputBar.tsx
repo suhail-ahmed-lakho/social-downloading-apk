@@ -194,19 +194,19 @@ export const UrlInputBar: React.FC<UrlInputBarProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 20,
-    marginBottom: 20,
-    gap: 12,
+    paddingHorizontal: 16,
+    marginBottom: 14,
+    gap: 10,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.cardBg,
-    borderRadius: 16,
+    backgroundColor: '#111521',
+    borderRadius: 18,
     paddingHorizontal: 14,
-    height: 56,
+    height: 54,
     borderWidth: 1,
-    borderColor: COLORS.cardBorder,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   inputWrapperFocused: {
     borderColor: 'rgba(255, 94, 58, 0.6)',
