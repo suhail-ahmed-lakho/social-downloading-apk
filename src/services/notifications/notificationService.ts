@@ -266,16 +266,7 @@ export async function initializeNotifications(): Promise<NotificationState> {
     projectId: resolveProjectId(),
   };
 
-  if (state.items.length === 0) {
-    addInAppNotification({
-      id: 'welcome-bg-downloads',
-      title: 'Background Downloads Enabled',
-      body: 'Downloads now continue even when you switch apps, with live MB/s speed and remaining MB tracking.',
-      category: 'system',
-    });
-  } else {
-    emitState();
-  }
+  emitState();
 
   if (perm.status === 'granted') {
     void refreshPushTokenIfGranted();
@@ -313,7 +304,12 @@ export async function initializeNotifications(): Promise<NotificationState> {
     } catch {}
   }
 
-  void checkRemoteAnnouncements();
+  try {
+    const devId = await AsyncStorage.getItem('@omnisaver_pro_device_id_v1');
+    void checkRemoteAnnouncements(devId || undefined);
+  } catch {
+    void checkRemoteAnnouncements();
+  }
   return state;
 }
 

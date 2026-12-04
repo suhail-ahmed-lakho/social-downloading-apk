@@ -521,6 +521,39 @@ export default function App() {
               onSelect={setSelectedPlatform}
             />
 
+            {/* Live Active Download Progress Strip (when downloading in background) */}
+            {queue.activeCount > 0 && (() => {
+              const activeTask = queue.items.find((t) => t.status === 'downloading' || t.status === 'resolving');
+              if (!activeTask) return null;
+              const pct = Math.min(100, Math.max(0, Math.round(activeTask.telemetry?.percent || 0)));
+              const speed = activeTask.telemetry?.speedText;
+              return (
+                <TouchableOpacity
+                  style={styles.liveDownloadStrip}
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setActiveTab('queue');
+                  }}
+                >
+                  <View style={styles.liveDlTopRow}>
+                    <View style={styles.liveDlLeft}>
+                      <ActivityIndicator size="small" color={COLORS.accentPrimary} />
+                      <Text style={styles.liveDlTitle} numberOfLines={1}>
+                        {activeTask.title || 'Downloading media...'}
+                      </Text>
+                    </View>
+                    <Text style={styles.liveDlPct}>
+                      {pct}%{speed ? ` • ${speed}` : ''}
+                    </Text>
+                  </View>
+                  <View style={styles.liveDlTrack}>
+                    <View style={[styles.liveDlFill, { width: `${pct}%` }]} />
+                  </View>
+                </TouchableOpacity>
+              );
+            })()}
+
             {/* Unified Native Extractor Card */}
             <View style={styles.extractorHeroCard}>
               <View style={styles.extractorCardHeader}>
@@ -974,6 +1007,52 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  liveDownloadStrip: {
+    marginHorizontal: 20,
+    marginBottom: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 16,
+    backgroundColor: '#161A29',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 94, 58, 0.35)',
+    gap: 8,
+  },
+  liveDlTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  liveDlLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  liveDlTitle: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  liveDlPct: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: COLORS.accentPrimary,
+    fontVariant: ['tabular-nums'],
+  },
+  liveDlTrack: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    overflow: 'hidden',
+  },
+  liveDlFill: {
+    height: '100%',
+    borderRadius: 2,
+    backgroundColor: COLORS.accentPrimary,
   },
   extractorHeroCard: {
     marginHorizontal: 20,

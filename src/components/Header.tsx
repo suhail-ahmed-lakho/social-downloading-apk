@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppLogo } from './AppLogo';
@@ -28,17 +28,23 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenProUpgrade,
   onOpenProfile,
 }) => {
+  const { width } = useWindowDimensions();
+  const isCompact = width < 380;
   const avatarLetter = (userName?.charAt(0) || 'G').toUpperCase();
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, isCompact && { paddingHorizontal: 14 }]}>
       {/* Top App Bar */}
       <View style={styles.topRow}>
-        <View style={styles.brandRow}>
-          <AppLogo size={34} />
+        <View style={[styles.brandRow, { flex: 1, flexShrink: 1, marginRight: 8 }]}>
+          <AppLogo size={isCompact ? 30 : 34} />
           <View style={styles.titleRow}>
-            <Text style={styles.titleMain}>Omni</Text>
-            <Text style={styles.titleAccent}>Saver</Text>
+            <Text style={[styles.titleMain, isCompact && { fontSize: 18 }]} numberOfLines={1}>
+              Omni
+            </Text>
+            <Text style={[styles.titleAccent, isCompact && { fontSize: 18 }]} numberOfLines={1}>
+              Saver
+            </Text>
             {isPro ? (
               <TouchableOpacity
                 testID="header-vip-pro-badge"
@@ -52,7 +58,7 @@ export const Header: React.FC<HeaderProps> = ({
                   end={{ x: 1, y: 1 }}
                   style={styles.activeVipGradient}
                 >
-                  <MaterialCommunityIcons name="crown" size={11} color="#FFFBEB" />
+                  <MaterialCommunityIcons name="crown" size={10} color="#FFFBEB" />
                   <Text style={styles.activeVipText}>VIP</Text>
                 </LinearGradient>
               </TouchableOpacity>
@@ -69,24 +75,27 @@ export const Header: React.FC<HeaderProps> = ({
           </View>
         </View>
 
-        <View style={styles.actionsRow}>
+        <View style={[styles.actionsRow, isCompact && { gap: 6 }]}>
           {activeDownloadsCount > 0 && onOpenDownloads && (
             <TouchableOpacity
               testID="header-active-downloads-pill"
-              style={styles.activeQueuePill}
+              style={[styles.activeQueuePill, isCompact && { paddingHorizontal: 8, paddingVertical: 6 }]}
               onPress={onOpenDownloads}
               activeOpacity={0.8}
             >
               <View style={styles.pulseDot} />
-              <Text style={styles.activeQueueText}>{activeDownloadsCount} active</Text>
+              <Text style={styles.activeQueueText}>
+                {isCompact ? `${activeDownloadsCount} DL` : `${activeDownloadsCount} active`}
+              </Text>
             </TouchableOpacity>
           )}
 
-          {onOpenUpdate && (
+          {onOpenUpdate && (!isCompact || activeDownloadsCount === 0 || hasUpdate) && (
             <TouchableOpacity
               testID="header-update-btn"
               style={[
                 styles.iconButton,
+                isCompact && { width: 34, height: 34, borderRadius: 10 },
                 hasUpdate && styles.iconButtonActive,
               ]}
               onPress={onOpenUpdate}
@@ -94,27 +103,30 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Ionicons
                 name={hasUpdate ? 'cloud-download' : 'sync-outline'}
-                size={16}
+                size={isCompact ? 15 : 16}
                 color={hasUpdate ? COLORS.accentPrimary : COLORS.textSecondary}
               />
               {hasUpdate && <View style={styles.updateDot} />}
             </TouchableOpacity>
           )}
 
-          <TouchableOpacity
-            testID="header-howto-btn"
-            style={styles.iconButton}
-            onPress={onOpenHowTo}
-            activeOpacity={0.7}
-          >
-            <Feather name="help-circle" size={16} color={COLORS.textSecondary} />
-          </TouchableOpacity>
+          {(!isCompact || activeDownloadsCount === 0) && (
+            <TouchableOpacity
+              testID="header-howto-btn"
+              style={[styles.iconButton, isCompact && { width: 34, height: 34, borderRadius: 10 }]}
+              onPress={onOpenHowTo}
+              activeOpacity={0.7}
+            >
+              <Feather name="help-circle" size={isCompact ? 15 : 16} color={COLORS.textSecondary} />
+            </TouchableOpacity>
+          )}
 
           {onOpenProfile && (
             <TouchableOpacity
               testID="header-profile-btn"
               style={[
                 styles.iconButton,
+                isCompact && { width: 34, height: 34, borderRadius: 10 },
                 isPro && { borderColor: 'rgba(245, 158, 11, 0.4)', backgroundColor: 'rgba(245, 158, 11, 0.08)' },
               ]}
               onPress={onOpenProfile}

@@ -2,15 +2,18 @@ import React, { useState } from 'react';
 import {
   FlatList,
   Linking,
+  RefreshControl,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 import {
+  checkRemoteAnnouncements,
   clearNotifications,
   markAllNotificationsRead,
   markNotificationRead,
@@ -20,6 +23,19 @@ import {
   requestNotificationPermissions,
   sendTestNotification,
 } from '../services/notifications/notificationService';
+import { syncLicenseWithBackend, getProState } from '../store/useProStore';
+
+function formatRelativeTime(ts: number): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDays = Math.floor(diffHr / 24);
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
 
 interface AlertsScreenProps {
   notificationState: NotificationState;
@@ -28,6 +44,21 @@ interface AlertsScreenProps {
 export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState }) => {
   const [showPushSetup, setShowPushSetup] = useState(false);
   const [copiedToken, setCopiedToken] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await Haptics.selectionAsync();
+      const devId = getProState().deviceId;
+      await Promise.allSettled([
+        syncLicenseWithBackend(),
+        checkRemoteAnnouncements(devId),
+      ]);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   const handleCopyToken = async () => {
     const value = notificationState.expoPushToken || notificationState.projectId || '';
@@ -173,18 +204,24 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
   };
 
   const renderFeedItem = ({ item }: { item: NotificationItem }) => {
-    const iconName =
-      item.category === 'download'
-        ? 'checkmark-circle'
-        : item.category === 'announcement'
-          ? 'megaphone'
-          : 'sparkles';
-    const iconColor =
-      item.category === 'download'
-        ? COLORS.success
-        : item.category === 'announcement'
-          ? COLORS.accentPrimary
-          : '#38BDF8';
+    const isDownload = item.category === 'download';
+    const isAnnouncement = item.category === 'announcement';
+    const iconName = isDownload
+      ? 'checkmark-circle'
+      : isAnnouncement
+        ? 'megaphone'
+        : 'shield-checkmark';
+    const iconColor = isDownload
+      ? COLORS.success
+      : isAnnouncement
+        ? COLORS.accentPrimary
+        : '#38BDF8';
+    const iconBg = isDownload
+      ? 'rgba(16, 185, 129, 0.14)'
+      : isAnnouncement
+        ? 'rgba(255, 94, 58, 0.14)'
+        : 'rgba(56, 189, 248, 0.14)';
+    const categoryLabel = isDownload ? 'DOWNLOAD' : isAnnouncement ? 'UPDATE' : 'VIP / SYSTEM';
 
     return (
       <TouchableOpacity
@@ -193,25 +230,27 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
         onPress={() => markNotificationRead(item.id)}
         activeOpacity={0.85}
       >
-        <View style={styles.feedIconCol}>
-          <Ionicons name={iconName} size={20} color={iconColor} />
+        <View style={[styles.feedIconBox, { backgroundColor: iconBg }]}>
+          <Ionicons name={iconName} size={19} color={iconColor} />
         </View>
         <View style={styles.feedBodyCol}>
           <View style={styles.feedTitleRow}>
-            <Text style={styles.feedTitle}>{item.title}</Text>
+            <Text style={styles.feedTitle} numberOfLines={2}>
+              {item.title}
+            </Text>
             {!item.read ? <View style={styles.unreadDot} /> : null}
           </View>
           <Text style={styles.feedBody}>{item.body}</Text>
           <View style={styles.feedFooter}>
-            <Text style={styles.feedTime}>
-              {new Date(item.createdAt).toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </Text>
+            <View style={styles.feedMetaLeft}>
+              <View style={[styles.catBadge, { backgroundColor: iconBg }]}>
+                <Text style={[styles.catBadgeText, { color: iconColor }]}>{categoryLabel}</Text>
+              </View>
+              <Text style={styles.feedTime}>{formatRelativeTime(item.createdAt)}</Text>
+            </View>
             {item.ctaUrl ? (
               <TouchableOpacity onPress={() => void Linking.openURL(item.ctaUrl!)}>
-                <Text style={styles.ctaLink}>Open Link</Text>
+                <Text style={styles.ctaLink}>Open ›</Text>
               </TouchableOpacity>
             ) : null}
           </View>
@@ -224,32 +263,46 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
     <View style={styles.container} testID="screen-alerts">
       <View style={styles.topSection}>
         <View style={styles.headerRow}>
-          <View>
-            <Text style={styles.screenTitle}>Alerts & Notifications</Text>
+          <View style={{ flex: 1, marginRight: 8 }}>
+            <Text style={styles.screenTitle}>Alerts</Text>
             <Text style={styles.screenSubtitle}>
               {notificationState.unreadCount > 0
                 ? `${notificationState.unreadCount} unread updates`
-                : 'Download alerts & announcements'}
+                : 'VIP updates & download alerts'}
             </Text>
           </View>
-          {notificationState.items.length > 0 ? (
-            <View style={styles.headerActions}>
-              <TouchableOpacity
-                testID="alerts-mark-read-btn"
-                style={styles.smallGhostBtn}
-                onPress={markAllNotificationsRead}
-              >
-                <Text style={styles.smallGhostText}>Mark Read</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                testID="alerts-clear-btn"
-                style={styles.smallGhostBtn}
-                onPress={clearNotifications}
-              >
-                <Text style={styles.smallGhostText}>Clear</Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              testID="alerts-sync-btn"
+              style={styles.smallGhostBtn}
+              onPress={() => void handleRefresh()}
+              disabled={isRefreshing}
+            >
+              <Ionicons
+                name={isRefreshing ? 'sync' : 'refresh-outline'}
+                size={14}
+                color={COLORS.accentPrimary}
+              />
+            </TouchableOpacity>
+            {notificationState.items.length > 0 ? (
+              <>
+                <TouchableOpacity
+                  testID="alerts-mark-read-btn"
+                  style={styles.smallGhostBtn}
+                  onPress={markAllNotificationsRead}
+                >
+                  <Text style={styles.smallGhostText}>Read All</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  testID="alerts-clear-btn"
+                  style={styles.smallGhostBtn}
+                  onPress={clearNotifications}
+                >
+                  <Text style={styles.smallGhostText}>Clear</Text>
+                </TouchableOpacity>
+              </>
+            ) : null}
+          </View>
         </View>
 
         {renderStatusCard()}
@@ -292,6 +345,14 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
           renderItem={renderFeedItem}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => void handleRefresh()}
+              tintColor={COLORS.accentPrimary}
+              colors={[COLORS.accentPrimary]}
+            />
+          }
         />
       )}
     </View>
@@ -499,8 +560,28 @@ const styles = StyleSheet.create({
     borderColor: COLORS.accentBorder,
     backgroundColor: '#171B29',
   },
-  feedIconCol: {
-    paddingTop: 2,
+  feedIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  feedMetaLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  catBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
+  },
+  catBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
   feedBodyCol: {
     flex: 1,
