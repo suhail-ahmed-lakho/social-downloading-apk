@@ -16,20 +16,21 @@ async function fetchBackendWithFallback(
   let lastError: any = null;
 
   for (const host of hosts) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
       const res = await fetch(`${host}${path}`, {
         ...options,
         signal: controller.signal,
       });
-      clearTimeout(timer);
       if (res.status < 500) {
         return res;
       }
       lastError = new Error(`Server returned ${res.status}`);
     } catch (err) {
       lastError = err;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -71,9 +72,17 @@ export interface RemoteAppConfig {
 }
 
 let cachedRemoteConfig: RemoteAppConfig | null = null;
+let cachedRemoteConfigAt = 0;
+let remoteConfigInFlight: Promise<RemoteAppConfig | null> | null = null;
+const REMOTE_CONFIG_TTL_MS = 10 * 60 * 1000;
 
 // Fetch live remote configuration from backend API with dual-host fallback
 export async function fetchRemoteAppConfig(): Promise<RemoteAppConfig | null> {
+  if (cachedRemoteConfig && Date.now() - cachedRemoteConfigAt < REMOTE_CONFIG_TTL_MS) {
+    return cachedRemoteConfig;
+  }
+  if (remoteConfigInFlight) return remoteConfigInFlight;
+  remoteConfigInFlight = (async () => {
   try {
     const res = await fetchBackendWithFallback(
       '/api/app/config',
@@ -90,12 +99,19 @@ export async function fetchRemoteAppConfig(): Promise<RemoteAppConfig | null> {
     if (res.ok) {
       const data = await res.json();
       cachedRemoteConfig = data;
+      cachedRemoteConfigAt = Date.now();
       return data;
     }
-  } catch (err) {
+  } catch {
     // Non-fatal, offline fallback
   }
   return cachedRemoteConfig;
+  })();
+  try {
+    return await remoteConfigInFlight;
+  } finally {
+    remoteConfigInFlight = null;
+  }
 }
 
 export function getCachedRemoteConfig(): RemoteAppConfig | null {
@@ -153,13 +169,15 @@ export async function verifyLicenseWithBackend(
         error: errData.error || 'License verification rejected by server.',
       };
     }
-  } catch (err: any) {
+  } catch {
     return {
       valid: false,
       error: 'NETWORK_OFFLINE',
     };
   }
 }
+
+let lastHeartbeatAt = 0;
 
 // Send lightweight privacy-safe mobile telemetry
 export async function sendMobileTelemetry(payload: {
@@ -173,6 +191,13 @@ export async function sendMobileTelemetry(payload: {
   expoPushToken?: string | null;
   metadata?: Record<string, any>;
 }): Promise<void> {
+  // Heartbeats are best-effort analytics; never let repeated foreground
+  // events turn into a stream of network calls.
+  if (payload.action === 'heartbeat') {
+    const now = Date.now();
+    if (now - lastHeartbeatAt < 60_000) return;
+    lastHeartbeatAt = now;
+  }
   try {
     const devId = payload.deviceId || (await getOrCreateUserId());
     let resolvedName = payload.userName;
@@ -208,7 +233,7 @@ export async function sendMobileTelemetry(payload: {
       },
       5000
     ).catch(() => {});
-  } catch (_) {}
+  } catch {}
 }
 
 export interface ServerDeviceNotification {
@@ -252,6 +277,6 @@ export async function fetchDeviceLicenseStatus(deviceId: string): Promise<Device
     if (res.ok) {
       return (await res.json()) as DeviceLicenseSyncResponse;
     }
-  } catch (_) {}
+  } catch {}
   return null;
 }

@@ -1,17 +1,14 @@
-import { MediaMetadata, PlatformType, QualityOption } from '../../types';
+import { MediaMetadata, QualityOption } from '../../types';
+import {
+  cleanInputUrl,
+  detectPlatform,
+  classifyExtractionError,
+  getRetryDelayMs,
+} from './urlUtils';
 
-// Helper to isolate URL from shared text / clipboard
-export function cleanInputUrl(input: string): string {
-  if (!input) return '';
-  const trimmed = input.trim();
-  // If user pasted surrounding text or concatenated links from WhatsApp / Instagram share sheet:
-  // e.g. "Watch this reel https://www.instagram.com/reel/XYZ/?igsh=... on Instagram"
-  const urlMatch = trimmed.match(/https?:\/\/(?:(?!https?:\/\/)[^\s"'<>])+/i);
-  if (urlMatch) {
-    return urlMatch[0];
-  }
-  return trimmed;
-}
+export { cleanInputUrl, detectPlatform };
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 // Unescape and clean captured Instagram video CDN URLs (fixing 403 Forbidden caused by chopped tokens or escaped slashes/ampersands)
 export function cleanInstagramMediaUrl(rawUrl: string): string {
@@ -26,28 +23,6 @@ export function cleanInstagramMediaUrl(rawUrl: string): string {
   // Remove trailing quotes, backslashes, or brackets
   url = url.replace(/["'\\\s]+$/, '');
   return url;
-}
-
-// Helper to identify platform
-export function detectPlatform(url: string): PlatformType {
-  const cleanUrl = cleanInputUrl(url).toLowerCase();
-  if (cleanUrl.includes('tiktok.com')) return 'tiktok';
-  if (
-    cleanUrl.includes('instagram.com') ||
-    cleanUrl.includes('instagr.am') ||
-    cleanUrl.includes('ddinstagram.com')
-  ) {
-    return 'instagram';
-  }
-  if (cleanUrl.includes('youtube.com') || cleanUrl.includes('youtu.be')) return 'youtube';
-  if (
-    cleanUrl.includes('pinterest.') ||
-    cleanUrl.includes('pin.it') ||
-    cleanUrl.includes('pinimg.com')
-  ) {
-    return 'pinterest';
-  }
-  return 'unknown';
 }
 
 // Extract Pinterest Pin ID (supports /pin/<id>/, /pin/<id>, and regional domains)
@@ -82,11 +57,9 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutM
       ...options,
       signal: controller.signal,
     });
-    clearTimeout(id);
     return res;
-  } catch (err) {
+  } finally {
     clearTimeout(id);
-    throw err;
   }
 }
 
@@ -158,7 +131,7 @@ async function extractTikTok(url: string): Promise<MediaMetadata> {
         };
       }
     }
-  } catch (_) {}
+  } catch {}
 
   // Tier 2: TikMate Fallback
   try {
@@ -200,9 +173,9 @@ async function extractTikTok(url: string): Promise<MediaMetadata> {
         };
       }
     }
-  } catch (_) {}
+  } catch {}
 
-  throw new Error('Could not download TikTok video. Please ensure the link is active.');
+  throw new Error('TikTok resolver did not respond. Please check your connection and try again.');
 }
 
 // ==========================================
@@ -240,10 +213,6 @@ async function extractYouTube(url: string): Promise<MediaMetadata> {
     }
   }
 
-  if (isUnavailable) {
-    throw new Error('This YouTube video or song is unavailable, private, or has been removed.');
-  }
-
   // 2. Fetch YouTube watch page for exact player stream data and real sizes
   let finalTitle = oEmbedMeta?.title || 'YouTube Song / Video';
   let finalAuthor = oEmbedMeta?.author || 'YouTube Artist';
@@ -269,7 +238,7 @@ async function extractYouTube(url: string): Promise<MediaMetadata> {
       if (match) {
         try {
           playerResponse = JSON.parse(match[1]);
-        } catch (_) {}
+        } catch {}
       }
       if (playerResponse?.videoDetails) {
         finalTitle = playerResponse.videoDetails.title || finalTitle;
@@ -277,7 +246,13 @@ async function extractYouTube(url: string): Promise<MediaMetadata> {
         durationSec = Number(playerResponse.videoDetails.lengthSeconds) || durationSec;
       }
     }
-  } catch (_) {}
+  } catch {}
+
+  if (isUnavailable && !playerResponse?.videoDetails) {
+    // oEmbed said 404/401 and the watch page gave no playable details:
+    // only now is "unavailable/private" evidence-based.
+    throw new Error('This YouTube video or song is unavailable, private, or has been removed.');
+  }
 
   const adaptiveFormats: any[] = playerResponse?.streamingData?.adaptiveFormats || [];
   const audioStream =
@@ -441,7 +416,7 @@ export class InstagramRequiresBrowserError extends Error {
 }
 
 function decodeSnapApp(args: string[]): string {
-  const [h, u, n, t, e, r] = args;
+  const [h, , n, t, e] = args;
   const tNum = Number(t);
   const eNum = Number(e);
 
@@ -580,12 +555,19 @@ export async function extractInstagramViaSnapSave(url: string): Promise<MediaMet
 }
 
 async function extractInstagram(url: string): Promise<MediaMetadata> {
-  // Tier 1: Pure HTTP direct extraction via SnapSave (Instant download outside browser)
-  try {
-    return await extractInstagramViaSnapSave(url);
-  } catch (err: any) {
-    console.warn('SnapSave extraction failed, trying embed fallback...', err?.message);
+  // Tier 1: Pure HTTP direct extraction via SnapSave. The upstream resolver
+  // is intermittently flaky, so retry it automatically instead of making
+  // the user paste the same link again.
+  let lastSnapError: any = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await extractInstagramViaSnapSave(url);
+    } catch (err: any) {
+      lastSnapError = err;
+      if (attempt < 2) await sleep(getRetryDelayMs(attempt));
+    }
   }
+  console.warn('SnapSave extraction failed after retries, trying embed fallback...', lastSnapError?.message);
 
   // Tier 2: Embed captioned fallback
   const shortcode = extractInstagramShortcode(url);
@@ -661,7 +643,7 @@ async function extractInstagram(url: string): Promise<MediaMetadata> {
   }
 
   throw new InstagramRequiresBrowserError(
-    'Instagram video could not be resolved automatically (it may be age-restricted or from a private account). Would you like to view it in the built-in browser?',
+    'Instagram did not return this video automatically. Opening it in the built-in browser so you can capture it there.',
     url
   );
 }
@@ -850,7 +832,7 @@ export async function extractPinterest(url: string): Promise<MediaMetadata> {
   }
 
   if (qualityOptions.length === 0) {
-    throw new Error('No downloadable media (video or photo) found on this Pinterest pin.');
+    throw new Error('Pinterest resolver returned no media this time. Please try again in a moment.');
   }
 
   return {
@@ -866,30 +848,91 @@ export async function extractPinterest(url: string): Promise<MediaMetadata> {
 }
 
 // ==========================================
-// UNIFIED EXTRACTOR
+// UNIFIED EXTRACTOR (cache + dedupe + auto-retry)
 // ==========================================
-export async function extractMedia(url: string): Promise<MediaMetadata> {
-  const trimmed = cleanInputUrl(url);
-  if (!trimmed) {
-    throw new Error('Please enter a valid video link.');
-  }
 
+export interface ExtractMediaOptions {
+  /** Called before each automatic retry so UI can show progress. */
+  onRetry?: (attempt: number, maxAttempts: number) => void;
+  maxAttempts?: number;
+}
+
+const EXTRACT_CACHE_TTL_MS = 5 * 60 * 1000;
+const extractCache = new Map<string, { media: MediaMetadata; expiresAt: number }>();
+const extractInFlight = new Map<string, Promise<MediaMetadata>>();
+
+async function extractMediaOnce(trimmed: string): Promise<MediaMetadata> {
   const platform = detectPlatform(trimmed);
 
   switch (platform) {
     case 'tiktok':
       return await extractTikTok(trimmed);
     case 'youtube':
+    case 'youtube_music':
       return await extractYouTube(trimmed);
     case 'instagram':
       return await extractInstagram(trimmed);
     case 'pinterest':
       return await extractPinterest(trimmed);
     default:
-      // Try YouTube fallback if URL has watch or youtu.be
       if (trimmed.includes('youtu')) {
         return await extractYouTube(trimmed);
       }
       throw new Error('Unsupported link. Please paste a link from TikTok, Instagram, YouTube, or Pinterest.');
+  }
+}
+
+export async function extractMedia(
+  url: string,
+  options: ExtractMediaOptions = {}
+): Promise<MediaMetadata> {
+  const trimmed = cleanInputUrl(url);
+  if (!trimmed) {
+    throw new Error('Please enter a valid video link.');
+  }
+
+  const cached = extractCache.get(trimmed);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.media;
+  }
+
+  const existing = extractInFlight.get(trimmed);
+  if (existing) return existing;
+
+  const maxAttempts = Math.max(1, Math.min(options.maxAttempts ?? 3, 4));
+  const run = (async (): Promise<MediaMetadata> => {
+    let lastError: any = null;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        const media = await extractMediaOnce(trimmed);
+        extractCache.set(trimmed, { media, expiresAt: Date.now() + EXTRACT_CACHE_TTL_MS });
+        if (extractCache.size > 24) {
+          const oldest = extractCache.keys().next().value;
+          if (oldest) extractCache.delete(oldest);
+        }
+        return media;
+      } catch (err: any) {
+        lastError = err;
+        const classified = classifyExtractionError(err);
+        if (!classified.retryable || attempt === maxAttempts - 1) {
+          if (classified.kind === 'unknown' || classified.kind === 'transient') {
+            throw new Error(
+              'The download service did not respond properly. Please check your connection and tap Get Download Link again.'
+            );
+          }
+          throw err;
+        }
+        options.onRetry?.(attempt + 2, maxAttempts);
+        await sleep(getRetryDelayMs(attempt));
+      }
+    }
+    throw lastError || new Error('Unable to fetch video details.');
+  })();
+
+  extractInFlight.set(trimmed, run);
+  try {
+    return await run;
+  } finally {
+    extractInFlight.delete(trimmed);
   }
 }
