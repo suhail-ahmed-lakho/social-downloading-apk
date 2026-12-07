@@ -9,6 +9,63 @@ function sanitizeFilename(name: string): string {
     .slice(0, 80) || "OmniSaver_Media";
 }
 
+
+const ALLOWED_EXTS = new Set(["mp4", "mp3", "m4a", "jpg", "jpeg", "png", "webp"]);
+const ALLOWED_HOST_SUFFIXES = [
+  "tiktokcdn.com", "tiktokcdn-us.com", "tiktok.com", "cdninstagram.com",
+  "fbcdn.net", "instagram.com", "pinimg.com", "pinterest.com",
+  "googlevideo.com", "ytimg.com", "googleusercontent.com", "twimg.com",
+  "rapidcdn.app", "akamaized.net", "akamaihd.net", "cloudfront.net",
+  "fastly.net", "vimeocdn.com", "dmcdn.net",
+];
+
+function isPrivateHost(host: string): boolean {
+  const h = host.toLowerCase();
+  if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal")) return true;
+  const m = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    return a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) || (a === 169 && b === 254);
+  }
+  return h.includes(":"); // raw IPv6 literals not proxied
+}
+
+function isAllowedMediaUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:") return false;
+    if (u.username || u.password) return false;
+    const host = u.hostname.toLowerCase();
+    if (isPrivateHost(host)) return false;
+    return ALLOWED_HOST_SUFFIXES.some((s) => host === s || host.endsWith("." + s));
+  } catch {
+    return false;
+  }
+}
+
+async function fetchAllowed(url: string, headers: Record<string, string>): Promise<Response> {
+  let current = url;
+  for (let hop = 0; hop <= 3; hop++) {
+    const res = await fetch(current, {
+      method: "GET",
+      headers,
+      redirect: "manual",
+      signal: AbortSignal.timeout(20000),
+    });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get("location");
+      if (!loc) return res;
+      const next = new URL(loc, current).toString();
+      if (!isAllowedMediaUrl(next)) throw new Error("Redirect to disallowed host");
+      current = next;
+      continue;
+    }
+    return res;
+  }
+  throw new Error("Too many redirects");
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
@@ -16,8 +73,11 @@ export async function GET(req: NextRequest) {
     const rawTitle = searchParams.get("title") || "OmniSaver_Download";
     const ext = searchParams.get("format") || "mp4";
 
-    if (!mediaUrl || !mediaUrl.startsWith("http")) {
-      return NextResponse.json({ error: "Valid media URL is required" }, { status: 400 });
+    if (!mediaUrl || !isAllowedMediaUrl(mediaUrl)) {
+      return NextResponse.json({ error: "Media URL host is not allowed" }, { status: 403 });
+    }
+    if (!ALLOWED_EXTS.has(ext.toLowerCase())) {
+      return NextResponse.json({ error: "Unsupported format" }, { status: 400 });
     }
 
     const cleanTitle = sanitizeFilename(rawTitle);
@@ -46,14 +106,10 @@ export async function GET(req: NextRequest) {
       headers["Range"] = rangeHeader;
     }
 
-    const upstreamRes = await fetch(mediaUrl, {
-      method: "GET",
-      headers,
-      redirect: "follow",
-    });
+    const upstreamRes = await fetchAllowed(mediaUrl, headers);
 
     if (!upstreamRes.ok && upstreamRes.status !== 206) {
-      return NextResponse.redirect(mediaUrl);
+      return NextResponse.json({ error: "Upstream media unavailable" }, { status: 502 });
     }
 
     // Strict media-compatible MIME types
@@ -82,7 +138,7 @@ export async function GET(req: NextRequest) {
     const responseHeaders: Record<string, string> = {
       "Content-Type": contentType,
       "Content-Disposition": `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
-      "Cache-Control": "public, max-age=86400, s-maxage=86400",
+      "Cache-Control": "private, no-store",
       "Access-Control-Allow-Origin": "*",
       "Accept-Ranges": "bytes",
       "X-Content-Type-Options": "nosniff",
