@@ -1,117 +1,101 @@
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 
-// 1. Read package.json
-const pkgPath = path.join(__dirname, '..', 'package.json');
-const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+const rootDir = path.join(__dirname, '..');
+const args = process.argv.slice(2);
+const shouldPush = args.includes('--push');
+const versionArg = args.find((arg) => /^\d+\.\d+\.\d+$/.test(arg));
 
-// 2. Determine new version
+function optionValue(name) {
+  const index = args.indexOf(name);
+  return index >= 0 ? args[index + 1] : undefined;
+}
+function readJson(relativePath) {
+  return JSON.parse(fs.readFileSync(path.join(rootDir, relativePath), 'utf8'));
+}
+function writeJson(relativePath, value) {
+  fs.writeFileSync(path.join(rootDir, relativePath), `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+}
+
+const pkg = readJson('package.json');
 const currentVersion = pkg.version || '1.0.0';
-const argVersion = process.argv[2];
-
-let newVersion;
-if (argVersion && /^\d+\.\d+\.\d+$/.test(argVersion)) {
-  newVersion = argVersion;
-} else {
-  // Auto-increment patch version (1.0.0 -> 1.0.1)
+let newVersion = versionArg;
+if (!newVersion) {
   const parts = currentVersion.split('.').map(Number);
   parts[2] = (parts[2] || 0) + 1;
   newVersion = parts.join('.');
 }
-
-console.log(`\n==============================================`);
-console.log(`🚀 AUTOMATIC RELEASE: v${currentVersion} ➔ v${newVersion}`);
-console.log(`==============================================\n`);
-
-// 3. Update package.json
-pkg.version = newVersion;
-fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
-console.log(`✅ Updated package.json: v${newVersion}`);
-
-// 4. Update app.json
-const appJsonPath = path.join(__dirname, '..', 'app.json');
-if (fs.existsSync(appJsonPath)) {
-  const appJson = JSON.parse(fs.readFileSync(appJsonPath, 'utf8'));
-  if (appJson.expo) {
-    appJson.expo.version = newVersion;
-    if (appJson.expo.android) {
-      const parts = newVersion.split('.').map(Number);
-      appJson.expo.android.versionCode = (parts[0] * 10000) + (parts[1] * 100) + parts[2];
-    }
-  }
-  fs.writeFileSync(appJsonPath, JSON.stringify(appJson, null, 2) + '\n', 'utf8');
-  console.log(`✅ Updated app.json: v${newVersion}`);
+const [major, minor, patch] = newVersion.split('.').map(Number);
+const versionCode = major * 10000 + minor * 100 + patch;
+const releaseDate = optionValue('--release-date') || new Date().toISOString().split('T')[0];
+const fileSizeBytesArg = optionValue('--file-size-bytes');
+const fileSizeBytes = fileSizeBytesArg ? Number(fileSizeBytesArg) : undefined;
+if (fileSizeBytesArg && (!Number.isFinite(fileSizeBytes) || fileSizeBytes <= 0)) {
+  throw new Error('--file-size-bytes must be a positive number');
 }
+const changelogArg = optionValue('--changelog');
+const changelog = changelogArg
+  ? changelogArg.split('|').map((entry) => entry.trim()).filter(Boolean)
+  : [
+      `OmniSaver v${newVersion} - Premium UI & System Upgrade`,
+      'Cleaner Play Store-quality screens with consistent cards, buttons, and typography',
+      'Improved accessibility, touch targets, safe areas, and small-screen layouts',
+      'More reliable downloads, media saving, notifications, and update checks',
+      'Latest compatible Expo SDK 58 dependencies and modern file/media APIs',
+    ];
 
-// 5. Update version.json
-const versionJsonPath = path.join(__dirname, '..', 'version.json');
-const today = new Date().toISOString().split('T')[0];
-const parts = newVersion.split('.').map(Number);
-const vCode = (parts[0] * 10000) + (parts[1] * 100) + parts[2];
-
-const versionManifest = {
+const manifest = {
   version: newVersion,
-  versionCode: vCode,
+  versionCode,
   releaseTitle: `OmniSaver v${newVersion} - Lakho's Team Official Release`,
-  releaseDate: today,
-  fileSize: '33.7 MB',
-  fileSizeBytes: 35338561,
+  releaseDate,
+  ...(fileSizeBytes
+    ? { fileSize: `${(fileSizeBytes / 1024 / 1024).toFixed(1)} MB`, fileSizeBytes }
+    : {}),
   mandatory: false,
   downloadUrl: 'https://looknow.cyou/api/download/apk',
-  changelog: [
-    `OmniSaver v${newVersion} - Launch Edition by Lakho's Team`,
-    'Live PRO license sync & instant OS/in-app notifications on Admin approval or +30d extension',
-    'Unified Device ID & real custom user name sync across app and Admin dashboard',
-    'Upgraded native mobile UI with unified Extractor Card & Quick Action Tiles',
-    'Live Active Download progress strip on Home & compact responsive Header for small screens',
-    'Enhanced Alerts screen with pull-to-refresh, relative timestamps & zero dummy data',
-    'Real-time background downloads with MB/s speed and remaining MB tracking',
-    'Self-healing in-app APK updater with one-tap installation'
-  ]
+  changelog,
 };
-fs.writeFileSync(versionJsonPath, JSON.stringify(versionManifest, null, 2) + '\n', 'utf8');
-console.log(`✅ Updated version.json: v${newVersion}`);
 
-// 5b. Update website/public/version.json
-const websiteVersionPath = path.join(__dirname, '..', 'website', 'public', 'version.json');
-if (fs.existsSync(path.dirname(websiteVersionPath))) {
-  fs.writeFileSync(websiteVersionPath, JSON.stringify(versionManifest, null, 2) + '\n', 'utf8');
-  console.log(`✅ Updated website/public/version.json: v${newVersion}`);
+pkg.version = newVersion;
+writeJson('package.json', pkg);
+if (fs.existsSync(path.join(rootDir, 'package-lock.json'))) {
+  const lock = readJson('package-lock.json');
+  lock.version = newVersion;
+  if (lock.packages?.['']) lock.packages[''].version = newVersion;
+  writeJson('package-lock.json', lock);
 }
+const appJson = readJson('app.json');
+appJson.expo.version = newVersion;
+if (appJson.expo.android) appJson.expo.android.versionCode = versionCode;
+writeJson('app.json', appJson);
+writeJson('version.json', manifest);
+writeJson('website/public/version.json', manifest);
 
-// 6. Update src/config/updateConfig.ts
-const configPath = path.join(__dirname, '..', 'src', 'config', 'updateConfig.ts');
-if (fs.existsSync(configPath)) {
-  let configContent = fs.readFileSync(configPath, 'utf8');
-  configContent = configContent.replace(
-    /export const CURRENT_APP_VERSION = ['"][^'"]+['"];/,
-    `export const CURRENT_APP_VERSION = '${newVersion}';`
-  );
-  configContent = configContent.replace(
-    /export const CURRENT_VERSION_CODE = \d+;/,
-    `export const CURRENT_VERSION_CODE = ${vCode};`
-  );
-  fs.writeFileSync(configPath, configContent, 'utf8');
-  console.log(`✅ Updated updateConfig.ts: v${newVersion}`);
+const updateConfigPath = path.join(rootDir, 'src/config/updateConfig.ts');
+let updateConfig = fs.readFileSync(updateConfigPath, 'utf8');
+updateConfig = updateConfig
+  .replace(/export const CURRENT_APP_VERSION = ['"][^'"]+['"];/, `export const CURRENT_APP_VERSION = '${newVersion}';`)
+  .replace(/export const CURRENT_VERSION_CODE = \d+;/, `export const CURRENT_VERSION_CODE = ${versionCode};`);
+fs.writeFileSync(updateConfigPath, updateConfig, 'utf8');
+
+const bundledManifest = `// Bundled release manifest used as a floor for the in-app update endpoint.
+// If the database config is older than the deployed website code, the newer
+// bundled release wins so users are not stranded on a stale manifest.
+export const BUNDLED_RELEASE_MANIFEST = ${JSON.stringify({ version: newVersion, versionCode, releaseDate, downloadUrl: manifest.downloadUrl, changelog }, null, 2)} as const;
+`;
+fs.writeFileSync(path.join(rootDir, 'website/app/lib/releaseManifest.ts'), bundledManifest, 'utf8');
+
+console.log(`Updated OmniSaver release metadata: v${currentVersion} -> v${newVersion} (${versionCode})`);
+if (!fileSizeBytes) console.log('APK file size omitted until the actual release artifact is measured.');
+if (!shouldPush) {
+  console.log('No git commit/tag/push performed. Re-run with --push only when ready to publish.');
+  process.exit(0);
 }
-
-// 7. Git commit, tag, and push
-try {
-  console.log('\n📦 Staging files for Git...');
-  execSync('git add .', { stdio: 'inherit' });
-
-  console.log(`📝 Creating commit for v${newVersion}...`);
-  execSync(`git commit -m "Release v${newVersion} - by Lakho's team"`, { stdio: 'inherit' });
-
-  console.log(`🏷️ Creating Git tag v${newVersion}...`);
-  execSync(`git tag v${newVersion}`, { stdio: 'inherit' });
-
-  console.log('🌐 Pushing to GitHub (origin master with tags)...');
-  execSync('git push origin master --tags', { stdio: 'inherit' });
-
-  console.log(`\n🎉 RELEASE v${newVersion} SUCCESSFULLY PUSHED TO GITHUB!`);
-  console.log(`Users will now automatically receive the update popup on their devices!\n`);
-} catch (gitErr) {
-  console.error('Git execution warning:', gitErr.message);
-}
+const releaseFiles = ['package.json','package-lock.json','app.json','version.json','website/public/version.json','website/app/lib/releaseManifest.ts','src/config/updateConfig.ts'];
+execFileSync('git', ['add', '--', ...releaseFiles], { cwd: rootDir, stdio: 'inherit' });
+execFileSync('git', ['commit', '-m', `Release v${newVersion} - by Lakho's team`], { cwd: rootDir, stdio: 'inherit' });
+execFileSync('git', ['tag', `v${newVersion}`], { cwd: rootDir, stdio: 'inherit' });
+execFileSync('git', ['push', 'origin', 'master', '--tags'], { cwd: rootDir, stdio: 'inherit' });
+console.log(`Release v${newVersion} pushed with tag.`);
