@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "@/app/lib/adminAuth";
 import {
   getRealMetrics,
   getUniqueUsers,
@@ -14,6 +15,8 @@ import { getDualChannelStats, listLicenses, getAppConfig, updateAppConfig } from
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const timestamp = new Date().toISOString();
 
@@ -111,6 +114,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const body: any = await req.json();
     const { action } = body;
