@@ -57,7 +57,7 @@ async function postWithFallback(payload: Record<string, any>): Promise<void> {
       body: jsonBody,
     });
     if (res.ok) return;
-  } catch (_) {}
+  } catch {}
 
   // Fallback host
   try {
@@ -66,7 +66,7 @@ async function postWithFallback(payload: Record<string, any>): Promise<void> {
       headers: { 'Content-Type': 'application/json' },
       body: jsonBody,
     });
-  } catch (_) {}
+  } catch {}
 }
 
 export async function trackAppLaunch(): Promise<void> {
