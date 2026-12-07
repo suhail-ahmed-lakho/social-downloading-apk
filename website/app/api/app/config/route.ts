@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAppConfig, updateAppConfig } from "@/app/lib/db";
+import { requireAdmin } from "@/app/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const body: any = await req.json();
     const updated = await updateAppConfig(body);
