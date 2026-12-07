@@ -3,6 +3,7 @@ import { Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 
 export type NotificationPermissionState = 'granted' | 'denied' | 'undetermined';
 export type NotificationCategory = 'download' | 'system' | 'announcement';
@@ -124,7 +125,7 @@ async function setupAndroidChannels() {
   try {
     await Notifications.setNotificationChannelAsync(CHANNELS.DOWNLOADS_PROGRESS, {
       name: 'Active Downloads',
-      importance: Notifications.AndroidImportance.LOW,
+      importance: AndroidImportance.LOW,
       vibrationPattern: [0],
       enableVibrate: false,
       showBadge: false,
@@ -133,17 +134,17 @@ async function setupAndroidChannels() {
 
     await Notifications.setNotificationChannelAsync(CHANNELS.DOWNLOADS_COMPLETE, {
       name: 'Download Alerts',
-      importance: Notifications.AndroidImportance.HIGH,
+      importance: AndroidImportance.HIGH,
       vibrationPattern: [0, 200, 100, 200],
-      lightColor: '#FF5E3A',
+      lightColor: '#22D3EE',
       showBadge: true,
       description: 'Alerts when your videos or MP3s finish downloading',
     });
 
     await Notifications.setNotificationChannelAsync(CHANNELS.ANNOUNCEMENTS, {
       name: 'App Updates & Broadcasts',
-      importance: Notifications.AndroidImportance.HIGH,
-      lightColor: '#FF5E3A',
+      importance: AndroidImportance.HIGH,
+      lightColor: '#22D3EE',
       showBadge: true,
       description: 'Important OmniSaver feature news and extractor updates',
     });
