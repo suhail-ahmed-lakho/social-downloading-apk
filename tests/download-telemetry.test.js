@@ -98,7 +98,7 @@ function runTelemetryTests() {
   assert.ok(hasBgPlugin, 'Background downloader config plugin missing in app.json');
   assert.ok(hasNotifPlugin, 'expo-notifications config plugin missing in app.json');
   assert.strictEqual(appConfig.expo.name, 'OmniSaver', 'App name must stay short (OmniSaver)');
-  assert.strictEqual(appConfig.expo.android.adaptiveIcon.backgroundColor, '#FF4757', 'Adaptive icon bg must match coral gradient');
+  assert.strictEqual(appConfig.expo.android.adaptiveIcon.backgroundColor, '#0B1220', 'Adaptive icon bg must match premium ink-navy theme');
 
   const downloadManagerSrc = fs.readFileSync(
     path.join(__dirname, '..', 'src', 'services', 'download', 'downloadManager.ts'),

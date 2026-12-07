@@ -7,6 +7,7 @@ const { runSnapSaveTests } = require('./instagram-snapsave.test');
 const { runTelemetryTests } = require('./download-telemetry.test');
 const { runPinterestTests } = require('./pinterest.test');
 const { runProEntitlementTests } = require('./pro-entitlements.test');
+const { runUrlReliabilityTests } = require('./url-reliability.test');
 
 async function main() {
   console.log('==================================================');
@@ -61,6 +62,13 @@ async function main() {
     runTelemetryTests();
   } catch (err) {
     console.error('❌ Telemetry & Background config tests failed:', err);
+    errors++;
+  }
+
+  try {
+    runUrlReliabilityTests();
+  } catch (err) {
+    console.error('❌ URL reliability tests failed:', err);
     errors++;
   }
 
