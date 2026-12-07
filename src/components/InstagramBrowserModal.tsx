@@ -545,7 +545,7 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
                   <Ionicons
                     name={statusPrompt.includes('Play') ? 'play-circle' : 'flash'}
                     size={16}
-                    color={statusPrompt.includes('Play') ? '#38BDF8' : '#FFD700'}
+                    color={statusPrompt.includes('Play') ? '#38BDF8' : '#E8C87A'}
                   />
                   <Text style={styles.quickExtractText}>{statusPrompt}</Text>
                 </View>
@@ -611,8 +611,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.15)',
   },
   limitBadgePro: {
-    backgroundColor: 'rgba(255, 94, 58, 0.15)',
-    borderColor: 'rgba(255, 94, 58, 0.4)',
+    backgroundColor: 'rgba(34, 211, 238, 0.15)',
+    borderColor: 'rgba(34, 211, 238, 0.4)',
   },
   limitBadgeText: {
     fontSize: 9,
@@ -695,7 +695,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   quickExtractBtn: {
-    backgroundColor: '#202637',
+    backgroundColor: '#1D2A42',
     borderRadius: 10,
     paddingVertical: 11,
     alignItems: 'center',

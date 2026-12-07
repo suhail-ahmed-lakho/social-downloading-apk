@@ -29,7 +29,7 @@ export const PlatformPills: React.FC<PlatformPillsProps> = ({
       iconName: 'musical-notes',
       isIonicons: true,
       badge: 'MP3',
-      accentColor: '#FF5E3A',
+      accentColor: '#22D3EE',
     },
     {
       id: 'youtube' as const,

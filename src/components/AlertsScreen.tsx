@@ -122,8 +122,8 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
       return (
         <View style={[styles.statusCard, styles.statusCardDenied]} testID="alerts-status-denied">
           <View style={styles.statusHeader}>
-            <View style={[styles.statusIconWrap, { backgroundColor: 'rgba(245, 158, 11, 0.16)' }]}>
-              <Ionicons name="notifications-off" size={18} color="#F59E0B" />
+            <View style={[styles.statusIconWrap, { backgroundColor: 'rgba(251, 191, 36, 0.16)' }]}>
+              <Ionicons name="notifications-off" size={18} color="#FBBF24" />
             </View>
             <View style={styles.statusCopy}>
               <Text style={styles.statusTitle}>Notifications Denied in Settings</Text>
@@ -229,9 +229,9 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
         ? COLORS.accentPrimary
         : '#38BDF8';
     const iconBg = isDownload
-      ? 'rgba(16, 185, 129, 0.14)'
+      ? 'rgba(52, 211, 153, 0.14)'
       : isAnnouncement
-        ? 'rgba(255, 94, 58, 0.14)'
+        ? 'rgba(34, 211, 238, 0.14)'
         : 'rgba(56, 189, 248, 0.14)';
     const categoryLabel = isDownload ? 'DOWNLOAD' : isAnnouncement ? 'UPDATE' : 'VIP / SYSTEM';
 
@@ -433,10 +433,10 @@ const styles = StyleSheet.create({
     ...SHADOWS.card,
   },
   statusCardGranted: {
-    borderColor: 'rgba(16, 185, 129, 0.3)',
+    borderColor: 'rgba(52, 211, 153, 0.3)',
   },
   statusCardDenied: {
-    borderColor: 'rgba(245, 158, 11, 0.35)',
+    borderColor: 'rgba(251, 191, 36, 0.35)',
   },
   statusHeader: {
     flexDirection: 'row',
@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
   },
   feedItemUnread: {
     borderColor: COLORS.accentBorder,
-    backgroundColor: '#171B29',
+    backgroundColor: '#162033',
   },
   feedIconBox: {
     width: 44,

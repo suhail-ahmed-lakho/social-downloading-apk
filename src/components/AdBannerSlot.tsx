@@ -38,14 +38,14 @@ export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({ placement, style, on
       accessibilityLabel="OmniSaver Pro. Ad-free downloads, faster queue and private captures. View plans"
     >
       <LinearGradient
-        colors={['#1B1E2E', '#12141F']}
+        colors={['#162033', '#101827']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.card}
       >
         <View style={styles.iconWrap}>
           <LinearGradient
-            colors={['#F6C453', '#D97706']}
+            colors={['#F3DFA8', '#C9A24B']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.iconGradient}
@@ -65,7 +65,7 @@ export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({ placement, style, on
 
         <View style={styles.ctaPill}>
           <Text style={styles.ctaText}>Upgrade</Text>
-          <Ionicons name="chevron-forward" size={14} color="#FFD9A8" />
+          <Ionicons name="chevron-forward" size={14} color="#F3DFA8" />
         </View>
       </LinearGradient>
     </Pressable>
@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
     borderRadius: RADIUS.xl,
     borderWidth: 1,
-    borderColor: 'rgba(246, 196, 83, 0.22)',
+    borderColor: 'rgba(232, 200, 122, 0.22)',
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.md,
     minHeight: 72,
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   titleAccent: {
-    color: '#F6C453',
+    color: '#E8C87A',
   },
   subText: {
     fontSize: 12,
@@ -131,13 +131,13 @@ const styles = StyleSheet.create({
     minHeight: 36,
     paddingHorizontal: SPACING.md,
     borderRadius: RADIUS.pill,
-    backgroundColor: 'rgba(246, 196, 83, 0.12)',
+    backgroundColor: 'rgba(232, 200, 122, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(246, 196, 83, 0.30)',
+    borderColor: 'rgba(232, 200, 122, 0.30)',
   },
   ctaText: {
     fontSize: 12.5,
     fontWeight: '800',
-    color: '#FFD9A8',
+    color: '#F3DFA8',
   },
 });

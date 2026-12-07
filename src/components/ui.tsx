@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -7,6 +7,8 @@ import {
   Text,
   View,
   ViewStyle,
+  Animated,
+  Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -313,4 +315,93 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginTop: 3,
   },
+  skeletonWrap: {
+    gap: SPACING.sm,
+    marginTop: SPACING.md,
+  },
+  skeletonLine: {
+    height: 10,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.cardBgElevated,
+  },
 });
+
+
+/** Subtle pulsing skeleton lines for loading states (native-driver opacity). */
+export const SkeletonLines: React.FC<{ testID?: string }> = ({ testID }) => {
+  const [opacity] = useState(() => new Animated.Value(0.45));
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, {
+          toValue: 0.9,
+          duration: 650,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.timing(opacity, {
+          toValue: 0.45,
+          duration: 650,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [opacity]);
+  return (
+    <Animated.View style={[styles.skeletonWrap, { opacity }]} testID={testID}>
+      <View style={[styles.skeletonLine, { width: '72%' }]} />
+      <View style={[styles.skeletonLine, { width: '48%' }]} />
+    </Animated.View>
+  );
+};
+
+/** Smooth native-driver progress fill (scaleX, no layout animation). */
+export const AnimatedProgress: React.FC<{
+  percent: number;
+  colors: readonly [string, string, ...string[]];
+  testID?: string;
+}> = ({ percent, colors, testID }) => {
+  const clamped = Math.max(0, Math.min(100, percent)) / 100;
+  const [value] = useState(() => new Animated.Value(clamped));
+  useEffect(() => {
+    const anim = Animated.timing(value, {
+      toValue: clamped,
+      duration: 350,
+      useNativeDriver: Platform.OS !== 'web',
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [clamped, value]);
+  return (
+    <Animated.View
+      testID={testID}
+      style={{
+        width: '100%',
+        height: '100%',
+        borderRadius: RADIUS.pill,
+        overflow: 'hidden',
+        transformOrigin: 'left',
+        transform: [{ scaleX: value }],
+      }}
+    >
+      <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+    </Animated.View>
+  );
+};
+
+/** Small spring pop used for download-completed success state. */
+export const SuccessPop: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [scale] = useState(() => new Animated.Value(0.6));
+  useEffect(() => {
+    const anim = Animated.spring(scale, {
+      toValue: 1,
+      friction: 5,
+      tension: 90,
+      useNativeDriver: Platform.OS !== 'web',
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [scale]);
+  return <Animated.View style={{ transform: [{ scale }] }}>{children}</Animated.View>;
+};

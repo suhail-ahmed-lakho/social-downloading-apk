@@ -95,7 +95,7 @@ export const Header: React.FC<HeaderProps> = ({
             accessibilityLabel="Open profile and subscription"
           >
             {isPro ? (
-              <MaterialCommunityIcons name="crown" size={19} color="#FBBF24" />
+              <MaterialCommunityIcons name="crown" size={19} color="#E8C87A" />
             ) : (
               <LinearGradient colors={['#3B82F6', '#1D4ED8']} style={styles.avatarCircle}>
                 <Text style={styles.avatarText}>{avatarLetter}</Text>
@@ -199,8 +199,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   profileButtonPro: {
-    borderColor: 'rgba(245, 158, 11, 0.45)',
-    backgroundColor: 'rgba(245, 158, 11, 0.10)',
+    borderColor: 'rgba(251, 191, 36, 0.45)',
+    backgroundColor: 'rgba(251, 191, 36, 0.10)',
   },
   avatarCircle: {
     width: 28,

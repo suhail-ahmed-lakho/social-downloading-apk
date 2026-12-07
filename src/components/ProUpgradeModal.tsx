@@ -250,7 +250,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                 <View style={styles.activePlanHeroBox}>
                   <View style={styles.activePlanHeroTop}>
                     <View style={styles.activePlanHeroTitleRow}>
-                      <MaterialCommunityIcons name="crown" size={18} color="#FBBF24" />
+                      <MaterialCommunityIcons name="crown" size={18} color="#E8C87A" />
                       <Text style={styles.activePlanHeroTitle}>
                         {pro.planMeta.title}
                       </Text>
@@ -260,7 +260,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                     </View>
                   </View>
                   <Text style={styles.activePlanHeroCountdown}>
-                    Time Left: <Text style={{ color: '#FBBF24', fontWeight: '800' }}>{pro.remainingTime.formatted}</Text>
+                    Time Left: <Text style={{ color: '#E8C87A', fontWeight: '800' }}>{pro.remainingTime.formatted}</Text>
                   </Text>
                   {pro.expiryTimestamp && (
                     <Text style={styles.activePlanHeroExpiry}>
@@ -399,7 +399,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
 
                 {__DEV__ && (
                   <View style={styles.devKeyBox}>
-                    <Ionicons name="construct-outline" size={13} color="#F59E0B" />
+                    <Ionicons name="construct-outline" size={13} color="#FBBF24" />
                     <Text style={styles.devKeyLabel}>DEV TEST KEY:</Text>
                     <Pressable
                       onPress={() => setLicenseKeyInput('OMNI-TEST-2026')}
@@ -435,7 +435,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
               {/* Status info */}
               {pro.isPro && (
                 <View style={styles.activeStatusBox}>
-                  <Ionicons name="shield-checkmark" size={20} color="#10B981" />
+                  <Ionicons name="shield-checkmark" size={20} color="#34D399" />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.activeStatusTitle}>PRO VIP Is Currently Active</Text>
                     <Text style={styles.activeStatusSub}>
@@ -467,7 +467,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
               {/* Selected Plan Summary Banner */}
               <View style={styles.selectedPlanBanner}>
                 <View style={styles.selectedPlanLeft}>
-                  <MaterialCommunityIcons name="crown" size={18} color="#FBBF24" />
+                  <MaterialCommunityIcons name="crown" size={18} color="#E8C87A" />
                   <View>
                     <Text style={styles.selectedPlanTitle}>
                       {PRO_PRICING[selectedPlan].title} • {PRO_PRICING[selectedPlan].duration}
@@ -663,7 +663,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingHorizontal: 16,
     paddingVertical: 8,
-    backgroundColor: '#101420',
+    backgroundColor: '#0B1220',
     borderBottomWidth: 1,
     borderBottomColor: COLORS.cardBorder,
     gap: 8,
@@ -679,9 +679,9 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   tabBtnActive: {
-    backgroundColor: 'rgba(255, 94, 58, 0.12)',
+    backgroundColor: 'rgba(34, 211, 238, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 94, 58, 0.35)',
+    borderColor: 'rgba(34, 211, 238, 0.35)',
   },
   tabText: {
     fontSize: 11,
@@ -706,9 +706,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(245, 158, 11, 0.08)',
+    backgroundColor: 'rgba(251, 191, 36, 0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.35)',
+    borderColor: 'rgba(251, 191, 36, 0.35)',
     borderRadius: 14,
     padding: 12,
   },
@@ -725,7 +725,7 @@ const styles = StyleSheet.create({
   },
   selectedPlanSubtitle: {
     fontSize: 11,
-    color: '#FBBF24',
+    color: '#E8C87A',
     marginTop: 1,
     fontWeight: '600',
   },
@@ -738,17 +738,17 @@ const styles = StyleSheet.create({
   },
   changePlanBtnText: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#93A5BB',
     fontWeight: '600',
   },
   tabContent: {
     gap: 16,
   },
   activePlanHeroBox: {
-    backgroundColor: '#0E131F',
+    backgroundColor: '#0B1220',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.4)',
+    borderColor: 'rgba(251, 191, 36, 0.4)',
     padding: 14,
     gap: 6,
   },
@@ -784,7 +784,7 @@ const styles = StyleSheet.create({
   },
   activePlanHeroExpiry: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#93A5BB',
   },
   comparisonCard: {
     backgroundColor: COLORS.cardBg,
@@ -879,10 +879,10 @@ const styles = StyleSheet.create({
   },
   planCardSelected: {
     borderColor: COLORS.accentPrimary,
-    backgroundColor: '#1E2333',
+    backgroundColor: '#162033',
   },
   popularCardHighlight: {
-    borderColor: 'rgba(255, 94, 58, 0.45)',
+    borderColor: 'rgba(34, 211, 238, 0.45)',
   },
   popularBadge: {
     position: 'absolute',
@@ -1000,7 +1000,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#0F131E',
+    backgroundColor: '#0B1220',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -1043,7 +1043,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   textInput: {
-    backgroundColor: '#0F131E',
+    backgroundColor: '#0B1220',
     borderRadius: 10,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
@@ -1059,34 +1059,34 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 8,
     padding: 8,
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+    backgroundColor: 'rgba(251, 191, 36, 0.1)',
     borderRadius: 8,
   },
   devKeyLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#F59E0B',
+    color: '#FBBF24',
   },
   devKeyValue: {
     fontSize: 11,
-    color: '#F59E0B',
+    color: '#FBBF24',
     fontWeight: '700',
     textDecorationLine: 'underline',
   },
   activeStatusBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    backgroundColor: 'rgba(52, 211, 153, 0.12)',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.35)',
+    borderColor: 'rgba(52, 211, 153, 0.35)',
     padding: 14,
     gap: 12,
   },
   activeStatusTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#10B981',
+    color: '#34D399',
   },
   activeStatusSub: {
     fontSize: 11,
@@ -1098,9 +1098,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 6,
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    backgroundColor: 'rgba(251, 113, 133, 0.15)',
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.3)',
+    borderColor: 'rgba(251, 113, 133, 0.3)',
   },
   deactivateText: {
     fontSize: 11,
@@ -1118,7 +1118,7 @@ const styles = StyleSheet.create({
   },
   channelCardSelected: {
     borderColor: COLORS.accentPrimary,
-    backgroundColor: '#1E2333',
+    backgroundColor: '#162033',
   },
   channelHeader: {
     flexDirection: 'row',
@@ -1142,7 +1142,7 @@ const styles = StyleSheet.create({
   accountBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0F131E',
+    backgroundColor: '#0B1220',
     borderRadius: 10,
     padding: 12,
     borderWidth: 1,
@@ -1181,7 +1181,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   proofSummary: {
-    backgroundColor: '#0F131E',
+    backgroundColor: '#0B1220',
     borderRadius: 10,
     padding: 12,
     marginTop: 12,

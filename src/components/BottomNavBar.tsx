@@ -101,7 +101,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
                   <Ionicons
                     name={isActive ? tab.activeIcon : tab.icon}
                     size={21}
-                    color={isActive ? COLORS.accentPrimary : '#94A3B8'}
+                    color={isActive ? COLORS.accentPrimary : '#93A5BB'}
                   />
                 </View>
 
@@ -115,7 +115,12 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
                       tab.badgeTone === 'neutral' && styles.badgeNeutral,
                     ]}
                   >
-                    <Text style={styles.badgeText}>
+                    <Text
+                      style={[
+                        styles.badgeText,
+                        tab.badgeTone !== 'neutral' && styles.badgeTextDark,
+                      ]}
+                    >
                       {tab.badgeCount > 99 ? '99+' : tab.badgeCount}
                     </Text>
                   </View>
@@ -207,15 +212,18 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.accentPrimary,
   },
   badgeWarning: {
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#FBBF24',
   },
   badgeNeutral: {
-    backgroundColor: '#334155',
+    backgroundColor: '#2A3A4F',
   },
   badgeText: {
     color: '#FFFFFF',
     fontSize: 9.5,
     fontWeight: '800',
+  },
+  badgeTextDark: {
+    color: COLORS.onAccent,
   },
   warningDot: {
     position: 'absolute',
@@ -224,7 +232,7 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#FBBF24',
     borderWidth: 1.5,
     borderColor: COLORS.surface,
   },

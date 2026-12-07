@@ -197,7 +197,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             <View style={styles.userHeaderRow}>
               {/* Avatar */}
               <LinearGradient
-                colors={pro.isPro ? ['#F59E0B', '#D97706', '#92400E'] : ['#3B82F6', '#1D4ED8']}
+                colors={pro.isPro ? ['#F3DFA8', '#C9A24B', '#9A7B2D'] : ['#3B82F6', '#1D4ED8']}
                 style={styles.avatarWrap}
               >
                 {pro.isPro ? (
@@ -240,7 +240,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   value={nameInput}
                   onChangeText={setNameInput}
                   placeholder="e.g. Suhail Lakho"
-                  placeholderTextColor="#64748B"
+                  placeholderTextColor="#7E90A7"
                   autoFocus
                   maxLength={32}
                   autoCapitalize="words"
@@ -290,7 +290,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     <Ionicons
                       name={copiedField === 'guestId' ? 'checkmark' : 'copy-outline'}
                       size={13}
-                      color={copiedField === 'guestId' ? '#10B981' : COLORS.textMuted}
+                      color={copiedField === 'guestId' ? '#34D399' : COLORS.textMuted}
                     />
                   </Pressable>
                 </View>
@@ -310,7 +310,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     <Ionicons
                       name={copiedField === 'deviceId' ? 'checkmark' : 'copy-outline'}
                       size={13}
-                      color={copiedField === 'deviceId' ? '#10B981' : COLORS.textMuted}
+                      color={copiedField === 'deviceId' ? '#34D399' : COLORS.textMuted}
                     />
                   </Pressable>
                 </View>
@@ -328,13 +328,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <View
                   style={[
                     styles.subIconWrap,
-                    { backgroundColor: pro.isPro ? 'rgba(245, 158, 11, 0.15)' : 'rgba(100, 116, 139, 0.15)' },
+                    { backgroundColor: pro.isPro ? 'rgba(251, 191, 36, 0.15)' : 'rgba(100, 116, 139, 0.15)' },
                   ]}
                 >
                   <MaterialCommunityIcons
                     name={pro.isPro ? 'crown' : 'shield-outline'}
                     size={20}
-                    color={pro.isPro ? '#F59E0B' : '#94A3B8'}
+                    color={pro.isPro ? '#FBBF24' : '#93A5BB'}
                   />
                 </View>
                 <View>
@@ -349,8 +349,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   {
                     backgroundColor: pro.isPro
                       ? remaining.isGrace
-                        ? 'rgba(245, 158, 11, 0.2)'
-                        : 'rgba(16, 185, 129, 0.2)'
+                        ? 'rgba(251, 191, 36, 0.2)'
+                        : 'rgba(52, 211, 153, 0.2)'
                       : 'rgba(100, 116, 139, 0.2)',
                   },
                 ]}
@@ -361,9 +361,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     {
                       backgroundColor: pro.isPro
                         ? remaining.isGrace
-                          ? '#F59E0B'
-                          : '#10B981'
-                        : '#94A3B8',
+                          ? '#FBBF24'
+                          : '#34D399'
+                        : '#93A5BB',
                     },
                   ]}
                 />
@@ -373,9 +373,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     {
                       color: pro.isPro
                         ? remaining.isGrace
-                          ? '#FBBF24'
+                          ? '#E8C87A'
                           : '#34D399'
-                        : '#94A3B8',
+                        : '#93A5BB',
                     },
                   ]}
                 >
@@ -402,9 +402,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   color={
                     pro.isPro
                       ? remaining.isGrace
-                        ? '#F59E0B'
-                        : '#10B981'
-                      : '#94A3B8'
+                        ? '#FBBF24'
+                        : '#34D399'
+                      : '#93A5BB'
                   }
                 />
                 <View style={{ flex: 1 }}>
@@ -417,7 +417,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       {
                         color: pro.isPro
                           ? remaining.isGrace
-                            ? '#FBBF24'
+                            ? '#E8C87A'
                             : '#34D399'
                           : '#E2E8F0',
                       },
@@ -439,7 +439,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             {/* 24h Grace Notice if applicable */}
             {pro.isPro && remaining.isGrace && (
               <View style={styles.graceAlertBox}>
-                <Ionicons name="shield-checkmark-outline" size={16} color="#F59E0B" />
+                <Ionicons name="shield-checkmark-outline" size={16} color="#FBBF24" />
                 <Text style={styles.graceAlertText}>
                   Your TID has been submitted! You have full PRO access during this 24-hour grace window while our admin verifies your receipt.
                 </Text>
@@ -449,25 +449,25 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             {/* Feature Perks List */}
             <View style={styles.perksList}>
               <View style={styles.perkRow}>
-                <Ionicons name="checkmark-circle" size={14} color="#10B981" />
+                <Ionicons name="checkmark-circle" size={14} color="#34D399" />
                 <Text style={styles.perkText}>
                   {pro.isPro ? '100% Ad-Free Experience (No banners or popups)' : 'Ad-supported download stream'}
                 </Text>
               </View>
               <View style={styles.perkRow}>
-                <Ionicons name="checkmark-circle" size={14} color="#10B981" />
+                <Ionicons name="checkmark-circle" size={14} color="#34D399" />
                 <Text style={styles.perkText}>
                   {pro.isPro ? 'Unlimited Private Instagram In-App Browser Captures' : '2 Private IG captures per day'}
                 </Text>
               </View>
               <View style={styles.perkRow}>
-                <Ionicons name="checkmark-circle" size={14} color="#10B981" />
+                <Ionicons name="checkmark-circle" size={14} color="#34D399" />
                 <Text style={styles.perkText}>
                   {pro.isPro ? '4K / 2K Ultra HD & 320kbps Studio MP3 Audio' : 'Standard 1080p/720p extraction'}
                 </Text>
               </View>
               <View style={styles.perkRow}>
-                <Ionicons name="checkmark-circle" size={14} color="#10B981" />
+                <Ionicons name="checkmark-circle" size={14} color="#34D399" />
                 <Text style={styles.perkText}>
                   {pro.isPro ? 'Turbo Multi-Core Download Accelerator' : 'Standard download speed'}
                 </Text>
@@ -486,7 +486,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     }}
                   >
                     <LinearGradient
-                      colors={['#F59E0B', '#D97706']}
+                      colors={['#F3DFA8', '#C9A24B']}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
                       style={styles.extendPlanGradient}
@@ -512,7 +512,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   }}
                 >
                   <LinearGradient
-                    colors={['#F59E0B', '#D97706', '#92400E']}
+                    colors={['#F3DFA8', '#C9A24B', '#9A7B2D']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     style={styles.upgradeBtnGradient}
@@ -540,7 +540,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 Pre-fills your Name, Guest ID, and Plan for instant resolution
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color="#64748B" />
+            <Ionicons name="chevron-forward" size={18} color="#7E90A7" />
           </Pressable>
 
           <View style={{ height: 40 }} />
@@ -553,7 +553,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#080B10',
+    backgroundColor: '#070B14',
     paddingTop: Platform.OS === 'android' ? ((StatusBar.currentHeight || 24) + 8) : 48,
   },
   topBar: {
@@ -600,7 +600,7 @@ const styles = StyleSheet.create({
   },
   topSubtitle: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#93A5BB',
     marginTop: 1,
   },
   scroll: {
@@ -614,7 +614,7 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'ios' ? 76 : 64,
   },
   userCard: {
-    backgroundColor: '#0E131F',
+    backgroundColor: '#0B1220',
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
@@ -656,13 +656,13 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 13,
-    backgroundColor: 'rgba(255, 107, 0, 0.12)',
+    backgroundColor: 'rgba(232, 200, 122, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   userSubtext: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#93A5BB',
     marginTop: 2,
   },
   editorBox: {
@@ -678,9 +678,9 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   nameInput: {
-    backgroundColor: '#080B10',
+    backgroundColor: '#070B14',
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.4)',
+    borderColor: 'rgba(251, 191, 36, 0.4)',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -690,7 +690,7 @@ const styles = StyleSheet.create({
   },
   editorHint: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#7E90A7',
     marginTop: 5,
     marginBottom: 10,
   },
@@ -704,7 +704,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#10B981',
+    backgroundColor: '#34D399',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
@@ -734,7 +734,7 @@ const styles = StyleSheet.create({
   },
   resetNameBtnText: {
     fontSize: 11,
-    color: '#EF4444',
+    color: '#FB7185',
   },
   idCardsRow: {
     flexDirection: 'row',
@@ -743,7 +743,7 @@ const styles = StyleSheet.create({
   },
   idBox: {
     flex: 1,
-    backgroundColor: '#080B10',
+    backgroundColor: '#070B14',
     borderRadius: 10,
     padding: 10,
     borderWidth: 1,
@@ -752,7 +752,7 @@ const styles = StyleSheet.create({
   idBoxLabel: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#7E90A7',
     letterSpacing: 0.5,
   },
   idBoxInner: {
@@ -773,13 +773,13 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#64748B',
+    color: '#7E90A7',
     letterSpacing: 0.8,
     marginBottom: 8,
     paddingHorizontal: 2,
   },
   subCard: {
-    backgroundColor: '#0E131F',
+    backgroundColor: '#0B1220',
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
@@ -787,7 +787,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   subCardPro: {
-    borderColor: 'rgba(245, 158, 11, 0.35)',
+    borderColor: 'rgba(251, 191, 36, 0.35)',
   },
   subCardHeader: {
     flexDirection: 'row',
@@ -814,7 +814,7 @@ const styles = StyleSheet.create({
   },
   subPlanDesc: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#93A5BB',
     marginTop: 1,
   },
   statusBadgePill: {
@@ -840,17 +840,17 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   countdownProBox: {
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    backgroundColor: 'rgba(52, 211, 153, 0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
+    borderColor: 'rgba(52, 211, 153, 0.3)',
   },
   countdownGraceBox: {
-    backgroundColor: 'rgba(245, 158, 11, 0.08)',
+    backgroundColor: 'rgba(251, 191, 36, 0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.3)',
+    borderColor: 'rgba(251, 191, 36, 0.3)',
   },
   countdownFreeBox: {
-    backgroundColor: '#080B10',
+    backgroundColor: '#070B14',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
   },
@@ -861,7 +861,7 @@ const styles = StyleSheet.create({
   },
   countdownTitle: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#93A5BB',
     fontWeight: '600',
   },
   countdownLargeText: {
@@ -881,7 +881,7 @@ const styles = StyleSheet.create({
   },
   expiryDateLabel: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#7E90A7',
   },
   expiryDateValue: {
     fontSize: 11,
@@ -893,7 +893,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    backgroundColor: 'rgba(251, 191, 36, 0.12)',
     padding: 10,
     borderRadius: 8,
     marginTop: 10,
@@ -948,14 +948,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 11,
     borderRadius: 10,
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+    backgroundColor: 'rgba(251, 113, 133, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.25)',
+    borderColor: 'rgba(251, 113, 133, 0.25)',
   },
   deactivateBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#EF4444',
+    color: '#FB7185',
   },
   upgradeBtnFull: {
     flex: 1,
@@ -978,7 +978,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#0E131F',
+    backgroundColor: '#0B1220',
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
@@ -999,7 +999,7 @@ const styles = StyleSheet.create({
   },
   whatsappSub: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#93A5BB',
     marginTop: 1,
   },
 });

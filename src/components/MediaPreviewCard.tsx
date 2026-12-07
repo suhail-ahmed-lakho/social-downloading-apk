@@ -134,9 +134,9 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
     if (isAudio) {
       return {
         badge: 'AUDIO',
-        color: '#FF5E3A',
-        bg: 'rgba(255, 94, 58, 0.16)',
-        borderColor: 'rgba(255, 94, 58, 0.45)',
+        color: '#22D3EE',
+        bg: 'rgba(34, 211, 238, 0.16)',
+        borderColor: 'rgba(34, 211, 238, 0.45)',
         icon: 'musical-notes' as const,
         desc: text.includes('320')
           ? '320kbps Studio MP3 Audio'
@@ -161,9 +161,9 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
     if (text.includes('4k') || text.includes('2160')) {
       return {
         badge: '4K',
-        color: '#F59E0B',
-        bg: 'rgba(245, 158, 11, 0.16)',
-        borderColor: 'rgba(245, 158, 11, 0.45)',
+        color: '#FBBF24',
+        bg: 'rgba(251, 191, 36, 0.16)',
+        borderColor: 'rgba(251, 191, 36, 0.45)',
         icon: 'sparkles' as const,
         desc: 'Master 4K Ultra HD • Crystal Clear',
       };
@@ -204,7 +204,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
     if (text.includes('360') || text.includes('360p')) {
       return {
         badge: '360P',
-        color: '#94A3B8',
+        color: '#93A5BB',
         bg: 'rgba(148, 163, 184, 0.12)',
         borderColor: 'rgba(148, 163, 184, 0.3)',
         icon: 'videocam-outline' as const,
@@ -214,9 +214,9 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
     if (text.includes('720') || text.includes('hd')) {
       return {
         badge: '720P',
-        color: '#10B981',
-        bg: 'rgba(16, 185, 129, 0.16)',
-        borderColor: 'rgba(16, 185, 129, 0.45)',
+        color: '#34D399',
+        bg: 'rgba(52, 211, 153, 0.16)',
+        borderColor: 'rgba(52, 211, 153, 0.45)',
         icon: 'videocam-outline' as const,
         desc:
           media.platform === 'tiktok'
@@ -226,7 +226,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
     }
     return {
       badge: 'STD',
-      color: '#94A3B8',
+      color: '#93A5BB',
       bg: 'rgba(148, 163, 184, 0.12)',
       borderColor: 'rgba(148, 163, 184, 0.3)',
       icon: 'play-circle-outline' as const,
@@ -444,7 +444,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
                         (opt.quality && opt.quality.includes('320'))) &&
                         !pro.isPro && (
                           <View style={styles.vipPill}>
-                            <Ionicons name="sparkles" size={9} color="#FFD700" />
+                            <Ionicons name="sparkles" size={9} color="#E8C87A" />
                             <Text style={styles.vipPillText}>VIP</Text>
                           </View>
                         )}
@@ -754,12 +754,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(255, 94, 58, 0.12)',
+    backgroundColor: 'rgba(34, 211, 238, 0.12)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: 'rgba(255, 94, 58, 0.25)',
+    borderColor: 'rgba(34, 211, 238, 0.25)',
   },
   multiQualityBadgeText: {
     fontSize: 9,
@@ -837,17 +837,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: 'rgba(251, 191, 36, 0.15)',
     paddingHorizontal: 5,
     paddingVertical: 2,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.35)',
+    borderColor: 'rgba(251, 191, 36, 0.35)',
   },
   vipPillText: {
     fontSize: 9,
     fontWeight: '900',
-    color: '#F59E0B',
+    color: '#FBBF24',
     letterSpacing: 0.5,
   },
   extChip: {
@@ -952,7 +952,7 @@ const styles = StyleSheet.create({
   successBox: {
     backgroundColor: COLORS.successSoft,
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.25)',
+    borderColor: 'rgba(52, 211, 153, 0.25)',
     borderRadius: 14,
     padding: 14,
     marginBottom: 14,

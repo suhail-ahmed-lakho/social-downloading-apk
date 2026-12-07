@@ -6,12 +6,14 @@ import {
   Animated,
   Easing,
   Platform,
+  AccessibilityInfo,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome5 } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { AppLogo } from './AppLogo';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../theme/colors';
 import { CURRENT_APP_VERSION } from '../config/updateConfig';
 
@@ -23,10 +25,12 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
   onAnimationFinish,
 }) => {
   const [animations] = useState(() => ({
-    logoScale: new Animated.Value(0.4),
+    logoScale: new Animated.Value(0.72),
     logoOpacity: new Animated.Value(0),
     logoRotate: new Animated.Value(0),
     glowScale: new Animated.Value(0.6),
+    ringRotate: new Animated.Value(0),
+    ringOpacity: new Animated.Value(0),
     glowOpacity: new Animated.Value(0),
     textOpacity: new Animated.Value(0),
     textTranslateY: new Animated.Value(14),
@@ -42,6 +46,8 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
     logoRotate,
     glowScale,
     glowOpacity,
+    ringRotate,
+    ringOpacity,
     textOpacity,
     textTranslateY,
     chipsOpacity,
@@ -50,23 +56,37 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
     screenOpacity,
     screenScale,
   } = animations;
+  const insets = useSafeAreaInsets();
   const finishRef = useRef(onAnimationFinish);
   useEffect(() => {
     finishRef.current = onAnimationFinish;
   }, [onAnimationFinish]);
 
-  const [statusText, setStatusText] = useState('BOOTING ENGINES...');
+  const [statusText, setStatusText] = useState('Preparing your downloads');
 
   useEffect(() => {
     const useNative = Platform.OS !== 'web';
+    let cancelled = false;
+    let finished = false;
+    const running: Animated.CompositeAnimation[] = [];
+    const start = (anim: Animated.CompositeAnimation) => {
+      running.push(anim);
+      anim.start();
+    };
+    const finishOnce = () => {
+      if (!cancelled && !finished) {
+        finished = true;
+        finishRef.current();
+      }
+    };
 
     // Initial tactile feedback
-    try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    } catch {}
+    if (Platform.OS !== 'web') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }
 
     // 1. Glowing ambient pulse behind logo
-    Animated.parallel([
+    start(Animated.parallel([
       Animated.timing(glowOpacity, {
         toValue: 0.5,
         duration: 400,
@@ -79,14 +99,29 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
         tension: 40,
         useNativeDriver: useNative,
       }),
-    ]).start();
+    ]));
 
-    // 2. Logo entrance with spring bounce & subtle rotation
-    Animated.parallel([
+    start(Animated.parallel([
+      Animated.timing(ringOpacity, {
+        toValue: 1,
+        duration: 420,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: useNative,
+      }),
+      Animated.timing(ringRotate, {
+        toValue: 1,
+        duration: 1150,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: useNative,
+      }),
+    ]));
+
+    // 2. Logo entrance: smooth spring reveal with subtle rotation
+    start(Animated.parallel([
       Animated.spring(logoScale, {
         toValue: 1,
-        friction: 5,
-        tension: 70,
+        friction: 7,
+        tension: 60,
         useNativeDriver: useNative,
       }),
       Animated.timing(logoOpacity, {
@@ -101,10 +136,10 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
         easing: Easing.out(Easing.back(1.5)),
         useNativeDriver: useNative,
       }),
-    ]).start();
+    ]));
 
     // 3. Title & Tagline entrance
-    Animated.parallel([
+    start(Animated.parallel([
       Animated.timing(textOpacity, {
         toValue: 1,
         duration: 350,
@@ -119,10 +154,10 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
         easing: Easing.out(Easing.quad),
         useNativeDriver: useNative,
       }),
-    ]).start();
+    ]));
 
     // 4. Platform floating chips entrance
-    Animated.parallel([
+    start(Animated.parallel([
       Animated.timing(chipsOpacity, {
         toValue: 1,
         duration: 380,
@@ -137,27 +172,45 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
         easing: Easing.out(Easing.cubic),
         useNativeDriver: useNative,
       }),
-    ]).start();
+    ]));
 
     // 5. High-speed progress bar
-    Animated.timing(loaderWidth, {
+    start(Animated.timing(loaderWidth, {
       toValue: 1,
       duration: 850,
       delay: 200,
       easing: Easing.inOut(Easing.cubic),
-      useNativeDriver: false, // width needs layout
-    }).start();
+      useNativeDriver: useNative,
+    }));
+
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduced) => {
+        if (!reduced || cancelled) return;
+        running.forEach((a) => a.stop());
+        logoScale.setValue(1);
+        logoOpacity.setValue(1);
+        logoRotate.setValue(1);
+        glowOpacity.setValue(0.5);
+        ringOpacity.setValue(1);
+        textOpacity.setValue(1);
+        textTranslateY.setValue(0);
+        chipsOpacity.setValue(1);
+        chipsTranslateY.setValue(0);
+        loaderWidth.setValue(1);
+        setStatusText('Ready');
+      })
+      .catch(() => {});
 
     const textSwitchTimer = setTimeout(() => {
-      setStatusText('ULTRA SPEED READY');
-      try {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      } catch {}
+      setStatusText('Ready');
+      if (Platform.OS !== 'web') {
+        Haptics.selectionAsync().catch(() => {});
+      }
     }, 600);
 
     // 6. Cinematic zoom & fade transition to main app
     const exitTimer = setTimeout(() => {
-      Animated.parallel([
+      const exit = Animated.parallel([
         Animated.timing(screenOpacity, {
           toValue: 0,
           duration: 260,
@@ -170,20 +223,28 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
           easing: Easing.out(Easing.cubic),
           useNativeDriver: useNative,
         }),
-      ]).start(() => {
-        finishRef.current();
+      ]);
+      running.push(exit);
+      exit.start(({ finished: done }) => {
+        if (done) finishOnce();
       });
+      // Safety: never trap the user on the splash.
+      setTimeout(finishOnce, 450);
     }, 1150);
 
     return () => {
+      cancelled = true;
       clearTimeout(textSwitchTimer);
       clearTimeout(exitTimer);
+      running.forEach((a) => a.stop());
     };
   }, [
     chipsOpacity,
     chipsTranslateY,
     glowOpacity,
     glowScale,
+    ringOpacity,
+    ringRotate,
     loaderWidth,
     logoOpacity,
     logoRotate,
@@ -196,21 +257,27 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
 
   const spin = logoRotate.interpolate({
     inputRange: [0, 1],
-    outputRange: ['-12deg', '0deg'],
+    outputRange: ['-6deg', '0deg'],
   });
 
-  const progressInterpolate = loaderWidth.interpolate({
+  const ringSpin = ringRotate.interpolate({
     inputRange: [0, 1],
-    outputRange: ['0%', '100%'],
+    outputRange: ['0deg', '140deg'],
   });
+
+
 
   return (
     <Animated.View
+      testID="opening-splash"
+      accessibilityLabel="OmniSaver loading"
       style={[
         styles.container,
         {
           opacity: screenOpacity,
           transform: [{ scale: screenScale }],
+          paddingTop: Math.max(50, insets.top + 24),
+          paddingBottom: Math.max(50, insets.bottom + 24),
         },
       ]}
     >
@@ -228,7 +295,7 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
           ]}
         >
           <LinearGradient
-            colors={['rgba(255, 94, 58, 0.4)', 'rgba(255, 42, 109, 0.1)', 'transparent']}
+            colors={['rgba(99, 102, 241, 0.38)', 'rgba(139, 92, 246, 0.14)', 'rgba(34, 211, 238, 0)']}
             style={styles.ambientGlowGradient}
           />
         </Animated.View>
@@ -237,6 +304,13 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
       <View style={styles.contentWrap}>
         {/* Animated Center Logo */}
         <View style={styles.logoOuter}>
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.logoRing,
+              { opacity: ringOpacity, transform: [{ rotate: ringSpin }] },
+            ]}
+          />
           <Animated.View
             style={[
               styles.logoWrapper,
@@ -263,11 +337,8 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
           <View style={styles.titleRow}>
             <Text style={styles.titlePrefix}>Omni</Text>
             <Text style={styles.titleAccent}>Saver</Text>
-            <View style={styles.proPill}>
-              <Text style={styles.proPillText}>ULTRA</Text>
-            </View>
           </View>
-          <Text style={styles.tagline}>Universal 4K & Social Media Downloader</Text>
+          <Text style={styles.tagline}>Save videos & audio in high quality</Text>
         </Animated.View>
 
         {/* Animated Platform Highlights */}
@@ -306,7 +377,7 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
       <Animated.View style={[styles.footer, { opacity: textOpacity }]}>
         <View style={styles.loaderContainer}>
           <View style={styles.loaderTrack}>
-            <Animated.View style={[styles.loaderBar, { width: progressInterpolate }]}>
+            <Animated.View style={[styles.loaderBar, { transform: [{ scaleX: loaderWidth }] }]}>
               <LinearGradient
                 colors={COLORS.gradientPrimary}
                 start={{ x: 0, y: 0 }}
@@ -321,7 +392,7 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
           </View>
         </View>
 
-        <Text style={styles.versionText}>v{CURRENT_APP_VERSION} • PRO EDITION</Text>
+        <Text style={styles.versionText}>v{CURRENT_APP_VERSION}</Text>
       </Animated.View>
     </Animated.View>
   );
@@ -360,6 +431,8 @@ const styles = StyleSheet.create({
   },
   contentWrap: {
     flex: 1,
+    width: '100%',
+    paddingHorizontal: 24,
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 2,
@@ -367,9 +440,21 @@ const styles = StyleSheet.create({
   logoOuter: {
     alignItems: 'center',
     justifyContent: 'center',
+    width: 132,
+    height: 132,
+    marginBottom: 20,
+  },
+  logoRing: {
+    position: 'absolute',
+    width: 124,
+    height: 124,
+    borderRadius: 62,
+    borderWidth: 1.5,
+    borderColor: 'rgba(34, 211, 238, 0.35)',
+    borderTopColor: COLORS.accentPrimary,
+    borderRightColor: 'rgba(139, 92, 246, 0.65)',
   },
   logoWrapper: {
-    marginBottom: 20,
     shadowColor: COLORS.accentPrimary,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.45,
@@ -397,12 +482,12 @@ const styles = StyleSheet.create({
     letterSpacing: -0.6,
   },
   proPill: {
-    backgroundColor: 'rgba(255, 94, 58, 0.16)',
+    backgroundColor: 'rgba(34, 211, 238, 0.16)',
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: 'rgba(255, 94, 58, 0.4)',
+    borderColor: 'rgba(34, 211, 238, 0.4)',
     marginLeft: 6,
   },
   proPillText: {
@@ -420,7 +505,10 @@ const styles = StyleSheet.create({
   },
   platformsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
+    justifyContent: 'center',
+    maxWidth: 340,
     gap: 8,
     marginTop: 24,
   },
@@ -461,8 +549,10 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   loaderBar: {
+    width: '100%',
     height: '100%',
     borderRadius: 2,
+    transformOrigin: 'left',
   },
   statusRow: {
     flexDirection: 'row',
@@ -473,7 +563,7 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 3,
-    backgroundColor: '#10B981',
+    backgroundColor: '#34D399',
   },
   statusText: {
     fontSize: 9,

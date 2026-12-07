@@ -380,7 +380,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     overflow: 'hidden',
     position: 'relative',
-    backgroundColor: '#0E121B',
+    backgroundColor: '#0B1220',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
@@ -389,7 +389,7 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   thumbFallback: {
-    backgroundColor: '#131826',
+    backgroundColor: '#121A2A',
     alignItems: 'center',
     justifyContent: 'center',
   },

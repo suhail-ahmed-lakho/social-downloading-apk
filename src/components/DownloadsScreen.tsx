@@ -8,10 +8,9 @@ import {
   Pressable,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SHADOWS, SPACING, TOUCH_TARGET, TYPE } from '../theme/colors';
-import { EmptyState } from './ui';
+import { AnimatedProgress, EmptyState, SuccessPop } from './ui';
 import {
   cancelDownload,
   clearCompletedDownloads,
@@ -78,9 +77,9 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
       case 'resolving':
         return { label: 'Preparing', color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.14)' };
       case 'queued':
-        return { label: 'Queued', color: '#94A3B8', bg: 'rgba(148, 163, 184, 0.14)' };
+        return { label: 'Queued', color: '#93A5BB', bg: 'rgba(148, 163, 184, 0.14)' };
       case 'paused':
-        return { label: 'Paused', color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.15)' };
+        return { label: 'Paused', color: '#FBBF24', bg: 'rgba(251, 191, 36, 0.15)' };
       case 'completed':
         return { label: 'Completed', color: COLORS.success, bg: COLORS.successSoft };
       case 'failed':
@@ -122,6 +121,11 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
                 testID={`download-status-${item.id}`}
                 style={[styles.statusBadge, { backgroundColor: statusMeta.bg }]}
               >
+                {item.status === 'completed' ? (
+                  <SuccessPop>
+                    <Ionicons name="checkmark-circle" size={13} color={COLORS.success} />
+                  </SuccessPop>
+                ) : null}
                 <Text style={[styles.statusBadgeText, { color: statusMeta.color }]}>
                   {statusMeta.label}
                 </Text>
@@ -137,28 +141,21 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
         {/* Progress Bar */}
         <View style={styles.progressSection}>
           <View style={styles.progressTrack}>
-            <LinearGradient
+            <AnimatedProgress
+              percent={
+                telemetry.totalBytes <= 0 && isActiveTransfer && telemetry.downloadedBytes > 0
+                  ? Math.max(15, Math.min(82, Math.round(Math.log10(1 + telemetry.downloadedBytes / 1048576) * 35)))
+                  : Math.max(item.status === 'queued' ? 4 : 2, telemetry.percent)
+              }
               colors={
                 item.status === 'completed'
-                  ? ['#10B981', '#059669']
+                  ? ['#34D399', '#059669']
                   : item.status === 'paused'
-                    ? ['#F59E0B', '#D97706']
+                    ? ['#FBBF24', '#B45309']
                     : item.status === 'failed'
-                      ? ['#EF4444', '#B91C1C']
+                      ? ['#FB7185', '#B91C1C']
                       : COLORS.gradientPrimary
               }
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={[
-                styles.progressFill,
-                {
-                  width: `${
-                    telemetry.totalBytes <= 0 && isActiveTransfer && telemetry.downloadedBytes > 0
-                      ? Math.max(15, Math.min(82, Math.round(Math.log10(1 + telemetry.downloadedBytes / 1048576) * 35)))
-                      : Math.max(item.status === 'queued' ? 4 : 2, telemetry.percent)
-                  }%`,
-                },
-              ]}
             />
           </View>
         </View>
@@ -377,7 +374,7 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
 
         {notificationPermission !== 'granted' ? (
           <View style={styles.notifPrompt}>
-            <Ionicons name="notifications-off-outline" size={16} color="#F59E0B" />
+            <Ionicons name="notifications-off-outline" size={16} color="#FBBF24" />
             <Text style={styles.notifPromptText}>
               Turn on alerts to monitor background progress in your status bar.
             </Text>
@@ -513,9 +510,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginTop: 10,
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+    backgroundColor: 'rgba(251, 191, 36, 0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.25)',
+    borderColor: 'rgba(251, 191, 36, 0.25)',
     borderRadius: RADIUS.lg,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.md,
@@ -527,14 +524,14 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   notifPromptBtn: {
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#FBBF24',
     minHeight: TOUCH_TARGET,
     justifyContent: 'center',
     paddingHorizontal: SPACING.md,
     borderRadius: RADIUS.md,
   },
   notifPromptBtnText: {
-    color: '#080A0F',
+    color: '#070B14',
     fontSize: 11.5,
     fontWeight: '800',
   },
@@ -744,7 +741,7 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: COLORS.successSoft,
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
+    borderColor: 'rgba(52, 211, 153, 0.3)',
     minHeight: TOUCH_TARGET,
     paddingVertical: SPACING.sm,
     borderRadius: RADIUS.md,
@@ -761,7 +758,7 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: COLORS.dangerSoft,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.28)',
+    borderColor: 'rgba(251, 113, 133, 0.28)',
     paddingHorizontal: 14,
     minHeight: TOUCH_TARGET,
     paddingVertical: SPACING.sm,
