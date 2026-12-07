@@ -1,6 +1,11 @@
 import { Platform } from 'react-native';
-import * as FileSystem from 'expo-file-system/legacy';
-import * as MediaLibrary from 'expo-media-library/legacy';
+import { File, Paths } from 'expo-file-system';
+import {
+  Album,
+  Asset,
+  getPermissionsAsync,
+  requestPermissionsAsync,
+} from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import * as Haptics from 'expo-haptics';
 import { resolveYouTubeDownloadUrl } from '../api/youtubeResolver';
@@ -32,21 +37,21 @@ export const MIN_VALID_MEDIA_BYTES = 5120;
 export async function requestGalleryPermissions(): Promise<boolean> {
   if (Platform.OS === 'web') return false;
   try {
-    if (!MediaLibrary || typeof MediaLibrary.requestPermissionsAsync !== 'function') {
-      return false;
-    }
-    if (typeof MediaLibrary.getPermissionsAsync === 'function') {
-      const existing = await MediaLibrary.getPermissionsAsync();
-      if (existing.status === 'granted') {
-        return true;
-      }
-    }
-    const { status } = await MediaLibrary.requestPermissionsAsync();
+    const existing = await getPermissionsAsync(true);
+    if (existing.status === 'granted') return true;
+    const { status } = await requestPermissionsAsync(true);
     return status === 'granted';
   } catch (error) {
     console.warn('Failed to request gallery permissions:', error);
     return false;
   }
+}
+
+function deleteFileIfExists(uri: string): void {
+  try {
+    const file = new File(uri);
+    if (file.exists) file.delete();
+  } catch {}
 }
 
 export function sanitizeMediaFilename(
@@ -340,50 +345,45 @@ export async function validateAndFinalizeNativeFile(
     ? fileUri
     : `file://${fileUri}`;
 
-  const fileInfo = await FileSystem.getInfoAsync(normalizedUri);
-  const actualSize = fileInfo.exists ? (fileInfo.size ?? 0) : 0;
+  const file = new File(normalizedUri);
+  const actualSize = file.exists ? file.size : 0;
 
-  if (!fileInfo.exists || actualSize < MIN_VALID_MEDIA_BYTES) {
-    try {
-      await FileSystem.deleteAsync(normalizedUri, { idempotent: true });
-    } catch {}
+  if (!file.exists || actualSize < MIN_VALID_MEDIA_BYTES) {
+    deleteFileIfExists(normalizedUri);
     throw new Error('Downloaded file is incomplete or 0.0 MB. Please try another resolution.');
   }
 
   // Guard against truncated chunked streams (when converter omits Content-Length and drops early)
   const est = options?.estimatedBytes ?? 0;
   if (isAudio && est >= 350_000 && actualSize < est * 0.2) {
-    try {
-      await FileSystem.deleteAsync(normalizedUri, { idempotent: true });
-    } catch {}
+    deleteFileIfExists(normalizedUri);
     throw new Error(
       `Song download was cut short (${Math.round(actualSize / 1024)} KB received). Retrying cleanly...`
     );
   }
   if (!isAudio && est >= 2_000_000 && actualSize < 120_000) {
-    try {
-      await FileSystem.deleteAsync(normalizedUri, { idempotent: true });
-    } catch {}
+    deleteFileIfExists(normalizedUri);
     throw new Error('Video stream ended prematurely before completing. Please retry or use 1080p/720p.');
   }
 
-  // Inspect file header magic bytes to reject HTML/JSON error pages or corrupt headers
+  // Inspect file header magic bytes to reject HTML/JSON error pages or corrupt headers.
+  // Read only the first 512 bytes through a file handle instead of loading the media file.
   try {
-    const headerB64 = await FileSystem.readAsStringAsync(normalizedUri, {
-      encoding: FileSystem.EncodingType.Base64,
-      position: 0,
-      length: 512,
-    });
-    if (headerB64 && headerB64.length >= 16) {
+    const handle = file.open();
+    let headerBytes: Uint8Array;
+    try {
+      headerBytes = await handle.readBytes(512);
+    } finally {
+      handle.close();
+    }
+    if (headerBytes.length >= 12) {
       const headerCheck = inspectMediaHeaderBytes(
-        decodeBase64Prefix(headerB64),
+        headerBytes,
         options?.expectedExt,
         isAudio
       );
       if (!headerCheck.valid) {
-        try {
-          await FileSystem.deleteAsync(normalizedUri, { idempotent: true });
-        } catch {}
+        deleteFileIfExists(normalizedUri);
         throw new Error(headerCheck.reason || 'Downloaded media file is corrupt.');
       }
     }
@@ -391,7 +391,7 @@ export async function validateAndFinalizeNativeFile(
     if (inspectErr?.message && inspectErr.message.includes('Downloaded')) {
       throw inspectErr;
     }
-    // Ignore storage read option incompatibility on unsupported URIs
+    // Ignore storage read incompatibility on unsupported URIs.
   }
 
   try {
@@ -407,28 +407,22 @@ export async function validateAndFinalizeNativeFile(
 
       if (Platform.OS === 'android') {
         try {
-          const album = await MediaLibrary.getAlbumAsync(albumName);
+          const album = await Album.get(albumName);
           if (album != null) {
-            // Insert asset straight into the target album without moving existing MediaStore rows
-            // (moving with copyAsset=false triggers Android's "Allow app to modify this video?" dialog).
-            await MediaLibrary.createAssetAsync(normalizedUri, album);
-            savedDirectlyToAlbum = true;
+            // Insert directly into the target album without moving existing MediaStore rows.
+            await Asset.create(normalizedUri, album);
           } else {
-            // Creating an album directly from initialAssetLocalUri avoids MediaStore.createWriteRequest prompts.
-            await MediaLibrary.createAlbumAsync(albumName, undefined, true, normalizedUri);
-            savedDirectlyToAlbum = true;
+            // Album.create accepts a file path and saves it into the new album.
+            await Album.create(albumName, [normalizedUri]);
           }
+          savedDirectlyToAlbum = true;
         } catch (albumErr) {
           console.warn('Direct album save unavailable on this ROM, falling back to system folder:', albumErr);
         }
       }
 
       if (!savedDirectlyToAlbum) {
-        if (typeof MediaLibrary.saveToLibraryAsync === 'function') {
-          await MediaLibrary.saveToLibraryAsync(normalizedUri);
-        } else if (typeof MediaLibrary.createAssetAsync === 'function') {
-          await MediaLibrary.createAssetAsync(normalizedUri);
-        }
+        await Asset.create(normalizedUri);
       }
 
       savedToGallery = true;
@@ -440,7 +434,7 @@ export async function validateAndFinalizeNativeFile(
   return {
     localUri: normalizedUri,
     savedToGallery,
-    fileSize: fileInfo.size ?? 0,
+    fileSize: actualSize,
   };
 }
 
@@ -465,15 +459,9 @@ export async function downloadAndSaveMedia(options: DownloadOptions): Promise<Do
 
   const explicitExt = url.startsWith('loader:m4a:') ? '.m4a' : undefined;
   const targetName = sanitizeMediaFilename(filename, isAudio, explicitExt);
-  const targetDir = FileSystem.documentDirectory || '';
-  const localUri = `${targetDir}${targetName}`;
-
-  try {
-    const existing = await FileSystem.getInfoAsync(localUri);
-    if (existing.exists) {
-      await FileSystem.deleteAsync(localUri, { idempotent: true });
-    }
-  } catch {}
+  const destinationFile = new File(Paths.document, targetName);
+  const localUri = destinationFile.uri;
+  deleteFileIfExists(localUri);
 
   if (onProgress) {
     onProgress({
@@ -484,90 +472,73 @@ export async function downloadAndSaveMedia(options: DownloadOptions): Promise<Do
     });
   }
 
-  const downloadHeaders = buildDownloadHeaders(finalDirectUrl, 'default');
-  const isMetaCdn = isMetaCdnUrl(finalDirectUrl);
+  const attemptDownload = async (
+    downloadUrl: string,
+    headers: Record<string, string>,
+    reportProgress = false
+  ): Promise<File> => {
+    deleteFileIfExists(localUri);
+    const task = File.createDownloadTask(downloadUrl, destinationFile, {
+      headers,
+      onProgress: reportProgress
+        ? ({ bytesWritten, totalBytes }) => {
+            if (onProgress && totalBytes > 0) {
+              const rawPct = Math.min(100, Math.round((bytesWritten / totalBytes) * 100));
+              const scaledPercent = url.startsWith('loader:')
+                ? Math.min(100, 45 + Math.round(rawPct * 0.55))
+                : rawPct;
+              onProgress({
+                percent: scaledPercent,
+                totalBytesWritten: bytesWritten,
+                totalBytesExpectedToWrite: totalBytes,
+                statusText: isAudio ? 'Saving high-quality MP3 audio...' : 'Saving HD video...',
+              });
+            }
+          }
+        : undefined,
+    });
+    const result = await task.downloadAsync();
+    if (!result) throw new Error('Download failed: No file URI received.');
+    return result;
+  };
 
-  const downloadResumable = FileSystem.createDownloadResumable(
-    finalDirectUrl,
-    localUri,
-    { headers: downloadHeaders },
-    (downloadProgress: FileSystem.DownloadProgressData) => {
-      if (onProgress && downloadProgress.totalBytesExpectedToWrite > 0) {
-        const rawPct = Math.min(
-          100,
-          Math.round((downloadProgress.totalBytesWritten / downloadProgress.totalBytesExpectedToWrite) * 100)
-        );
-        const scaledPercent = url.startsWith('loader:')
-          ? Math.min(100, 45 + Math.round(rawPct * 0.55))
-          : rawPct;
-
-        onProgress({
-          percent: scaledPercent,
-          totalBytesWritten: downloadProgress.totalBytesWritten,
-          totalBytesExpectedToWrite: downloadProgress.totalBytesExpectedToWrite,
-          statusText: isAudio ? 'Saving high-quality MP3 audio...' : 'Saving HD video...',
-        });
-      }
-    }
-  );
-
-  let downloadResult = await downloadResumable.downloadAsync();
-  if (!downloadResult || !downloadResult.uri) {
-    throw new Error('Download failed: No file URI received.');
-  }
-
-  if (downloadResult.status === 403 && isMetaCdn) {
-    try {
-      await FileSystem.deleteAsync(downloadResult.uri, { idempotent: true });
-    } catch {}
-
-    const retryResumable = FileSystem.createDownloadResumable(
+  let downloadedFile: File;
+  try {
+    downloadedFile = await attemptDownload(
       finalDirectUrl,
-      localUri,
-      { headers: buildDownloadHeaders(finalDirectUrl, 'no-referer') }
+      buildDownloadHeaders(finalDirectUrl, 'default'),
+      true
     );
-    const retryResult = await retryResumable.downloadAsync();
-    if (retryResult && retryResult.uri) {
-      downloadResult = retryResult;
-    }
-  }
+  } catch (initialError) {
+    const message = initialError instanceof Error ? initialError.message : String(initialError);
+    const statusMatch = message.match(/\b(4\d\d|5\d\d)\b/);
+    const status = statusMatch ? Number(statusMatch[1]) : 0;
 
-  if (
-    downloadResult &&
-    downloadResult.status &&
-    (downloadResult.status < 200 || downloadResult.status >= 300) &&
-    finalDirectUrl.includes('rapidcdn.app')
-  ) {
-    const directMetaUrl = extractDirectUrlFromRapidCdn(finalDirectUrl);
-    if (directMetaUrl && directMetaUrl.startsWith('http')) {
-      try {
-        await FileSystem.deleteAsync(downloadResult.uri, { idempotent: true });
-      } catch {}
-
-      const fallbackResumable = FileSystem.createDownloadResumable(
-        directMetaUrl,
-        localUri,
-        { headers: buildDownloadHeaders(directMetaUrl, 'bot-direct') }
+    if (status === 403 && isMetaCdnUrl(finalDirectUrl)) {
+      downloadedFile = await attemptDownload(
+        finalDirectUrl,
+        buildDownloadHeaders(finalDirectUrl, 'no-referer')
       );
-      const fallbackResult = await fallbackResumable.downloadAsync();
-      if (fallbackResult && fallbackResult.uri) {
-        downloadResult = fallbackResult;
-      }
+    } else if (finalDirectUrl.includes('rapidcdn.app')) {
+      const directMetaUrl = extractDirectUrlFromRapidCdn(finalDirectUrl);
+      if (!directMetaUrl?.startsWith('http')) throw initialError;
+      downloadedFile = await attemptDownload(
+        directMetaUrl,
+        buildDownloadHeaders(directMetaUrl, 'bot-direct')
+      );
+    } else if (status >= 400) {
+      deleteFileIfExists(localUri);
+      throw new Error(
+        `Download failed with server error ${status}. Stream may be expired or restricted.`
+      );
+    } else {
+      throw initialError;
     }
   }
 
-  if (!downloadResult || !downloadResult.uri) {
-    throw new Error('Download failed: No file URI received.');
-  }
-
-  if (downloadResult.status && (downloadResult.status < 200 || downloadResult.status >= 300)) {
-    try {
-      await FileSystem.deleteAsync(downloadResult.uri, { idempotent: true });
-    } catch {}
-    throw new Error(`Download failed with server error ${downloadResult.status}. Stream may be expired or restricted.`);
-  }
-
-  return validateAndFinalizeNativeFile(downloadResult.uri, isAudio, { expectedExt: explicitExt });
+  return validateAndFinalizeNativeFile(downloadedFile.uri, isAudio, {
+    expectedExt: explicitExt,
+  });
 }
 
 export async function shareDownloadedMedia(localUri: string): Promise<void> {
@@ -588,8 +559,8 @@ export async function shareDownloadedMedia(localUri: string): Promise<void> {
     throw new Error('Sharing is not available on this device');
   }
 
-  const fileInfo = await FileSystem.getInfoAsync(localUri);
-  if (!fileInfo.exists || (fileInfo.size ?? 0) < MIN_VALID_MEDIA_BYTES) {
+  const file = new File(localUri);
+  if (!file.exists || file.size < MIN_VALID_MEDIA_BYTES) {
     throw new Error('Cannot share: File is 0.0 MB or corrupt. Please re-download.');
   }
 

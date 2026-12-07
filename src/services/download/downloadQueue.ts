@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppState, NativeModules, Platform } from 'react-native';
 import * as ReactNative from 'react-native';
-import * as FileSystem from 'expo-file-system/legacy';
+import { DownloadTask, File, Paths } from 'expo-file-system';
 import type { DownloadTask as BgDownloadTask } from '@kesha-antonov/react-native-background-downloader';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DownloadHistoryItem, PlatformType } from '../../types';
@@ -9,7 +9,7 @@ import { addDownloadToHistory } from '../storage/history';
 import { notifyDownloadComplete, notifyDownloadFailed } from '../notifications/notificationService';
 import { recordDownloadCompletedForAds } from '../ads/adManager';
 import { sendMobileTelemetry } from '../api/backendClient';
-import { getIsPro, getProState } from '../../store/useProStore';
+import { getProState } from '../../store/useProStore';
 import {
   buildDownloadHeaders,
   extractDirectUrlFromRapidCdn,
@@ -88,13 +88,14 @@ export interface DownloadQueueSnapshot {
 const STORAGE_QUEUE_KEY = '@omnisaver_download_queue_v1';
 
 const nativeTasks = new Map<string, BgDownloadTask>();
-const resumableTasks = new Map<string, FileSystem.DownloadResumable>();
+const nativeTasksWithHandlers = new WeakSet<BgDownloadTask>();
+const resumableTasks = new Map<string, DownloadTask>();
 const webControllers = new Map<
   string,
   {
     abortController: AbortController;
     paused: boolean;
-    resumeWaiters: Array<() => void>;
+    resumeWaiters: (() => void)[];
   }
 >();
 const speedSamplesMap = new Map<string, SpeedSample[]>();
@@ -145,18 +146,24 @@ function getEmptyTelemetry(statusText?: string): DownloadTelemetry {
 }
 
 function buildSnapshot(): DownloadQueueSnapshot {
-  const activeStatuses: QueueItemStatus[] = ['queued', 'resolving', 'downloading'];
-  const activeItems = queueItems.filter((i) => activeStatuses.includes(i.status));
-  const pausedCount = queueItems.filter((i) => i.status === 'paused').length;
-  const completedCount = queueItems.filter((i) => i.status === 'completed').length;
-  const totalSpeedBps = activeItems.reduce(
-    (sum, item) => sum + (item.status === 'downloading' ? item.telemetry.speedBps : 0),
-    0
-  );
+  let activeCount = 0;
+  let pausedCount = 0;
+  let completedCount = 0;
+  let totalSpeedBps = 0;
+  for (const item of queueItems) {
+    if (item.status === 'queued' || item.status === 'resolving' || item.status === 'downloading') {
+      activeCount += 1;
+      if (item.status === 'downloading') totalSpeedBps += item.telemetry.speedBps;
+    } else if (item.status === 'paused') {
+      pausedCount += 1;
+    } else if (item.status === 'completed') {
+      completedCount += 1;
+    }
+  }
 
   return {
     items: [...queueItems],
-    activeCount: activeItems.length,
+    activeCount,
     pausedCount,
     completedCount,
     totalSpeedBps,
@@ -173,7 +180,7 @@ function schedulePersist() {
       STORAGE_QUEUE_KEY,
       JSON.stringify(queueItems.slice(0, 40))
     ).catch(() => {});
-  }, 400);
+  }, 2500);
 }
 
 function persistImmediately() {
@@ -215,7 +222,7 @@ function ensureBgConfigured() {
   if (!bg) return;
   try {
     bg.setConfig({
-      progressInterval: 250,
+      progressInterval: 500,
       progressMinBytes: 32768,
       maxParallelDownloads: 4,
       allowsCellularAccess: true,
@@ -445,6 +452,8 @@ async function attemptFallbackRetryIfApplicable(
 
 function attachNativeTaskHandlers(task: BgDownloadTask, initialItem: DownloadQueueItem) {
   nativeTasks.set(task.id, task);
+  if (nativeTasksWithHandlers.has(task)) return;
+  nativeTasksWithHandlers.add(task);
 
   task
     .begin(({ expectedBytes }) => {
@@ -530,6 +539,9 @@ function attachNativeTaskHandlers(task: BgDownloadTask, initialItem: DownloadQue
       const currentItem = queueItems.find((i) => i.id === task.id) || initialItem;
       nativeTasks.delete(task.id);
       speedSamplesMap.delete(task.id);
+      try {
+        getBgDownloader()?.completeHandler(task.id);
+      } catch {}
 
       // errorCode -1 indicates manual cancellation from notification or stop()
       if (errorCode === -1 || currentItem.status === 'cancelled') {
@@ -577,10 +589,8 @@ async function launchNativeBackgroundTask(
     const destUri = item.destinationPath.startsWith('file://')
       ? item.destinationPath
       : `file://${item.destinationPath}`;
-    const existing = await FileSystem.getInfoAsync(destUri);
-    if (existing.exists) {
-      await FileSystem.deleteAsync(destUri, { idempotent: true });
-    }
+    const existingFile = new File(destUri);
+    if (existingFile.exists) existingFile.delete();
   } catch {}
 
   speedSamplesMap.set(item.id, [{ timestamp: Date.now(), bytes: 0 }]);
@@ -640,23 +650,19 @@ async function runExpoGoFallbackDownload(item: DownloadQueueItem, directUrl: str
     : `file://${item.destinationPath}`;
 
   try {
-    const existing = await FileSystem.getInfoAsync(destUri);
-    if (existing.exists) {
-      await FileSystem.deleteAsync(destUri, { idempotent: true });
-    }
+    const existingFile = new File(destUri);
+    if (existingFile.exists) existingFile.delete();
   } catch {}
 
   speedSamplesMap.set(item.id, [{ timestamp: Date.now(), bytes: 0 }]);
 
-  const downloadResumable = FileSystem.createDownloadResumable(
-    directUrl,
-    destUri,
-    { headers: buildDownloadHeaders(directUrl, 'default') },
-    (progress) => {
+  const downloadResumable = File.createDownloadTask(directUrl, new File(destUri), {
+    headers: buildDownloadHeaders(directUrl, 'default'),
+    onProgress: ({ bytesWritten, totalBytes }) => {
       const now = Date.now();
       const samples = recordSpeedSample(
         speedSamplesMap.get(item.id) || [],
-        progress.totalBytesWritten,
+        bytesWritten,
         now
       );
       speedSamplesMap.set(item.id, samples);
@@ -666,8 +672,8 @@ async function runExpoGoFallbackDownload(item: DownloadQueueItem, directUrl: str
         status: prev.status === 'paused' ? 'paused' : 'downloading',
         updatedAt: now,
         telemetry: computeDownloadTelemetry({
-          writtenBytes: progress.totalBytesWritten,
-          totalBytes: progress.totalBytesExpectedToWrite,
+          writtenBytes: bytesWritten,
+          totalBytes,
           estimatedTotalBytes: prev.estimatedBytes,
           samples,
           statusText:
@@ -678,8 +684,8 @@ async function runExpoGoFallbackDownload(item: DownloadQueueItem, directUrl: str
                 : 'Downloading video...',
         }),
       }));
-    }
-  );
+    },
+  });
 
   resumableTasks.set(item.id, downloadResumable);
   updateItem(item.id, (prev) => ({
@@ -695,12 +701,8 @@ async function runExpoGoFallbackDownload(item: DownloadQueueItem, directUrl: str
     const latest = queueItems.find((i) => i.id === item.id);
     if (!latest || latest.status === 'cancelled' || latest.status === 'paused') return;
 
-    if (!result || !result.uri) {
+    if (!result?.uri) {
       throw new Error('Download failed: No file URI received.');
-    }
-
-    if (result.status && (result.status < 200 || result.status >= 300)) {
-      throw new Error(`Server returned HTTP ${result.status}`);
     }
 
     const finalized = await validateAndFinalizeNativeFile(result.uri, latest.isAudio, {
@@ -731,7 +733,7 @@ async function runWebStreamDownload(item: DownloadQueueItem, directUrl: string) 
   const controlState = {
     abortController: controller,
     paused: false,
-    resumeWaiters: [] as Array<() => void>,
+    resumeWaiters: [] as (() => void)[],
   };
   webControllers.set(item.id, controlState);
   speedSamplesMap.set(item.id, [{ timestamp: Date.now(), bytes: 0 }]);
@@ -1070,7 +1072,7 @@ export async function enqueueDownload(request: EnqueueDownloadRequest): Promise<
     const baseDir =
       isNativeBackgroundDownloaderSupported() && bg?.directories?.documents
         ? bg.directories.documents
-        : (FileSystem.documentDirectory || '').replace('file://', '');
+        : Paths.document.uri.replace('file://', '');
     destinationPath = baseDir.endsWith('/') ? `${baseDir}${safeFilename}` : `${baseDir}/${safeFilename}`;
   }
 
@@ -1235,7 +1237,7 @@ export async function cancelDownload(id: string): Promise<void> {
   if (resumable) {
     resumableTasks.delete(id);
     try {
-      await resumable.cancelAsync();
+      resumable.cancel();
     } catch {}
   }
 
