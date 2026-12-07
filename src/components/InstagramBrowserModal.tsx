@@ -7,15 +7,16 @@ import {
   Pressable,
   ActivityIndicator,
   Platform,
-  StatusBar,
-  Alert,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { WebView } from 'react-native-webview';
 import { Ionicons, Feather, FontAwesome5 } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+import { COLORS, RADIUS, SPACING } from '../theme/colors';
 import { cleanInstagramMediaUrl, extractInstagramViaSnapSave } from '../services/api/extractor';
 import { useProStore } from '../store/useProStore';
 import { requestRewardedUnlock } from '../services/ads/adManager';
+import { showAppAlert } from './AppAlert';
 
 interface InstagramBrowserModalProps {
   visible: boolean;
@@ -36,6 +37,7 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
   onOpenProUpgrade,
 }) => {
   const pro = useProStore();
+  const insets = useSafeAreaInsets();
   const webViewRef = useRef<any>(null);
   const quickFetchTimeoutRef = useRef<any>(null);
   const deliveredRef = useRef(false);
@@ -49,13 +51,14 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
   );
   const [isQuickFetching, setIsQuickFetching] = useState(false);
   const [statusPrompt, setStatusPrompt] = useState('Download This Reel (Instant)');
+  const [needsLogin, setNeedsLogin] = useState(false);
 
   const attemptDeliverMedia = async (url: string, title?: string, poster?: string) => {
     if (deliveredRef.current) return;
     deliveredRef.current = true;
     const captureCheck = await pro.recordCapture();
     if (!captureCheck.allowed) {
-      Alert.alert(
+      showAppAlert(
         'Daily Free Limit Reached',
         'Free users can capture 2 private videos per day in the in-app browser.\n\nWatch a short ad for an extra capture, or upgrade to OmniSaver PRO for unlimited private captures!',
         [
@@ -95,6 +98,7 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
       setCapturedPoster(null);
       setIsQuickFetching(false);
       setStatusPrompt('Download This Reel (Instant)');
+      setNeedsLogin(false);
       setIsLoadingPage(true);
       setCurrentBrowserUrl(
         initialUrl.trim().startsWith('http') ? initialUrl.trim() : 'https://www.instagram.com'
@@ -251,7 +255,39 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
         } catch(e) {}
       }
 
+      function cleanPageChrome() {
+        try {
+          // Hide Instagram cookie/terms/app-open banners that overlap the
+          // bottom navigation and our download bar. Only banner-like fixed
+          // elements are touched; login forms and media stay untouched.
+          var nodes = document.querySelectorAll('div, section, aside');
+          for (var i = 0; i < nodes.length; i++) {
+            var el = nodes[i];
+            var text = (el.innerText || '').trim();
+            if (!text || text.length > 220) continue;
+            var isTerms = text.indexOf('By continuing, you agree') !== -1;
+            var isCookie = text.indexOf('cookies') !== -1 && text.indexOf('Allow') !== -1;
+            if (isTerms || isCookie) {
+              var pos = window.getComputedStyle(el).position;
+              if (pos === 'fixed' || pos === 'sticky' || el.getBoundingClientRect().height < 140) {
+                el.style.display = 'none';
+              }
+            }
+          }
+          // Report login wall so the app can show clear guidance.
+          var bodyText = document.body ? (document.body.innerText || '') : '';
+          var hasLoginForm = !!document.querySelector('input[name="username"], input[type="password"]');
+          var loginSplash = bodyText.indexOf('Log in or sign up') !== -1 && !document.querySelector('video');
+          if (hasLoginForm || loginSplash) {
+            try {
+              window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'LOGIN_REQUIRED' }));
+            } catch(e) {}
+          }
+        } catch(e) {}
+      }
+
       function scanForMedia() {
+        cleanPageChrome();
         // 1. Performance Resource Timing API
         try {
           if (window.performance && typeof window.performance.getEntriesByType === 'function') {
@@ -342,6 +378,10 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
   const handleMessage = (event: any) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
+      if (data.type === 'LOGIN_REQUIRED') {
+        setNeedsLogin(true);
+        return;
+      }
       if ((data.type === 'VIDEO_FOUND' || data.type === 'IMAGE_FOUND') && data.url) {
         const cleaned = cleanInstagramMediaUrl(data.url);
         if (cleaned && cleaned.startsWith('http')) {
@@ -350,6 +390,7 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
             quickFetchTimeoutRef.current = null;
           }
           if (deliveredRef.current) return;
+          setNeedsLogin(false);
           setCapturedVideoUrl((prev) => prev || cleaned);
           if (data.poster) setCapturedPoster(data.poster);
           const session = sessionRef.current;
@@ -428,7 +469,12 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
       transparent={false}
       onRequestClose={onClose}
     >
-      <View style={styles.safeArea}>
+      <View
+        style={[
+          styles.safeArea,
+          { paddingTop: Math.max(insets.top, Platform.OS === 'android' ? 8 : 0) },
+        ]}
+      >
         {/* Browser Top Navigation Bar */}
         <View style={styles.topBar}>
           <Pressable onPress={onClose} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Close Instagram browser">
@@ -437,7 +483,14 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
 
           <View style={styles.titleColumn}>
             <View style={styles.titleRow}>
-              <FontAwesome5 name="instagram" size={14} color={COLORS.instagram} />
+              <LinearGradient
+                colors={COLORS.instagramGradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.brandChip}
+              >
+                <FontAwesome5 name="instagram" size={13} color="#FFFFFF" />
+              </LinearGradient>
               <Text style={styles.titleText}>Instagram Downloader</Text>
               <View style={[styles.limitBadge, pro.isPro && styles.limitBadgePro]}>
                 <Text style={[styles.limitBadgeText, pro.isPro && styles.limitBadgeTextPro]}>
@@ -506,7 +559,7 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
 
         {/* Floating Capture Overlay Bar */}
         {capturedVideoUrl ? (
-          <View style={styles.captureBar}>
+          <View style={[styles.captureBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
             <View style={styles.captureInfo}>
               <Ionicons name="checkmark-circle" size={22} color={COLORS.accentPrimary} />
               <View style={{ flex: 1 }}>
@@ -526,14 +579,28 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
             </Pressable>
           </View>
         ) : (
-          <View style={styles.bottomBarContainer}>
+          <View
+            style={[styles.bottomBarContainer, { paddingBottom: Math.max(insets.bottom, 12) }]}
+          >
+            {needsLogin ? (
+              <View style={styles.loginGuide} testID="instagram-login-guide">
+                <Ionicons name="lock-closed-outline" size={16} color={COLORS.warning} />
+                <Text style={styles.loginGuideText}>
+                  Instagram is asking to log in. Log in above to capture private media, or tap
+                  Instant Download for public reels.
+                </Text>
+              </View>
+            ) : null}
             <Pressable
               style={[
                 styles.quickExtractBtn,
                 statusPrompt === 'Tap Play on Video to Capture' && styles.quickExtractBtnHint,
               ]}
               onPress={handleQuickDownload}
-              disabled={isQuickFetching}
+              disabled={isQuickFetching || isLoadingPage}
+              accessibilityRole="button"
+              accessibilityLabel={needsLogin ? 'Try instant download' : statusPrompt}
+              accessibilityState={{ disabled: isQuickFetching || isLoadingPage }}
             >
               {isQuickFetching ? (
                 <View style={styles.btnRow}>
@@ -547,7 +614,13 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
                     size={16}
                     color={statusPrompt.includes('Play') ? '#38BDF8' : '#E8C87A'}
                   />
-                  <Text style={styles.quickExtractText}>{statusPrompt}</Text>
+                  <Text style={styles.quickExtractText}>
+                    {isLoadingPage
+                      ? 'Loading Instagram…'
+                      : needsLogin && statusPrompt === 'Download This Reel (Instant)'
+                        ? 'Try Instant Download'
+                        : statusPrompt}
+                  </Text>
                 </View>
               )}
             </Pressable>
@@ -570,14 +643,13 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.bg,
-    paddingTop: Platform.OS === 'android' ? ((StatusBar.currentHeight || 24) + 8) : 48,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
-    backgroundColor: COLORS.cardBg,
+    backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.cardBorder,
   },
@@ -586,7 +658,17 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.cardBg,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+  },
+  brandChip: {
+    width: 26,
+    height: 26,
     borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   titleColumn: {
     flex: 1,
@@ -650,9 +732,9 @@ const styles = StyleSheet.create({
   captureBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: COLORS.cardBg,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.md,
+    backgroundColor: COLORS.surface,
     borderTopWidth: 1,
     borderTopColor: COLORS.cardBorder,
     gap: 12,
@@ -675,10 +757,10 @@ const styles = StyleSheet.create({
   downloadCaptureBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.accentPrimary,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 8,
+    backgroundColor: COLORS.accentDark,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: RADIUS.md,
     gap: 6,
   },
   downloadCaptureText: {
@@ -687,21 +769,39 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   bottomBarContainer: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: COLORS.cardBg,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.md,
+    backgroundColor: COLORS.surface,
     borderTopWidth: 1,
     borderTopColor: COLORS.cardBorder,
-    gap: 6,
+    gap: SPACING.sm,
+  },
+  loginGuide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    backgroundColor: COLORS.warningSoft,
+    borderWidth: 1,
+    borderColor: COLORS.warning,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+  },
+  loginGuideText: {
+    flex: 1,
+    color: COLORS.textPrimary,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '600',
   },
   quickExtractBtn: {
-    backgroundColor: '#1D2A42',
-    borderRadius: 10,
-    paddingVertical: 11,
+    backgroundColor: COLORS.cardBgElevated,
+    borderRadius: RADIUS.md,
+    minHeight: 50,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: COLORS.accentBorder,
   },
   quickExtractBtnHint: {
     borderColor: 'rgba(56, 189, 248, 0.4)',

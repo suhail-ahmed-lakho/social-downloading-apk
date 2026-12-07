@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,11 +7,20 @@ import {
   Pressable,
   ScrollView,
   Linking,
-  Alert,
+  Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 import { UpdateCheckResult } from '../services/update/updateChecker';
+import {
+  ApkDownloadProgress,
+  downloadApkUpdate,
+  getCachedApk,
+  installApk,
+} from '../services/update/apkUpdater';
+import type { File } from 'expo-file-system';
+import { showAppAlert } from './AppAlert';
 
 interface UpdateModalProps {
   visible: boolean;
@@ -26,23 +35,78 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   onClose,
   onDismissUpdate,
 }) => {
+  const [phase, setPhase] = useState<'idle' | 'downloading' | 'ready' | 'error'>('idle');
+  const [progress, setProgress] = useState<ApkDownloadProgress | null>(null);
+  const [errorText, setErrorText] = useState('');
+  const downloadedFileRef = useRef<File | null>(null);
+  const busyRef = useRef(false);
+
+  // If this exact version was already downloaded, offer Install immediately
+  // instead of downloading the whole APK again.
+  const cachedFile = useMemo(
+    () =>
+      visible && updateInfo
+        ? getCachedApk(updateInfo.latestVersion, updateInfo.fileSizeBytes)
+        : null,
+    [visible, updateInfo]
+  );
+  const effectivePhase = phase === 'idle' && cachedFile ? 'ready' : phase;
+
   if (!updateInfo) return null;
 
+  const handleInstall = async () => {
+    const file = downloadedFileRef.current ?? cachedFile;
+    if (!file || busyRef.current) return;
+    busyRef.current = true;
+    try {
+      await installApk(file);
+    } catch (err: any) {
+      showAppAlert('Install Failed', err?.message || 'Could not open the package installer.');
+    } finally {
+      busyRef.current = false;
+    }
+  };
+
   const handleUpdatePress = async () => {
+    if (busyRef.current) return;
     if (!updateInfo.downloadUrl) {
-      Alert.alert('Update Link', 'No download URL specified for this release.');
+      showAppAlert('Update Link', 'No download URL specified for this release.');
       return;
     }
-
-    try {
-      const supported = await Linking.canOpenURL(updateInfo.downloadUrl);
-      if (supported) {
+    if (effectivePhase === 'ready') {
+      await handleInstall();
+      return;
+    }
+    // Web has no APK installer; open the download link directly.
+    if (Platform.OS === 'web') {
+      try {
         await Linking.openURL(updateInfo.downloadUrl);
-      } else {
-        Alert.alert('Cannot Open URL', `Unable to open: ${updateInfo.downloadUrl}`);
+      } catch (err: any) {
+        showAppAlert('Error', err.message || 'Could not open update link.');
       }
+      return;
+    }
+    busyRef.current = true;
+    setPhase('downloading');
+    setErrorText('');
+    try {
+      const file = await downloadApkUpdate({
+        version: updateInfo.latestVersion,
+        downloadUrl: updateInfo.downloadUrl,
+        expectedBytes: updateInfo.fileSizeBytes,
+        onProgress: setProgress,
+      });
+      downloadedFileRef.current = file;
+      setPhase('ready');
+      busyRef.current = false;
+      await handleInstall();
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Could not open update link.');
+      setPhase('error');
+      setErrorText(
+        err?.message || 'Download failed. Tap Retry — it resumes from where it stopped.'
+      );
+    } finally {
+      busyRef.current = false;
     }
   };
 
@@ -101,7 +165,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           {updateInfo.fileSize && (
             <View style={styles.sizeBadgeRow}>
               <Ionicons name="cube-outline" size={12} color={COLORS.accentPrimary} />
-              <Text style={styles.sizeBadgeText}>Exact Package Size: {updateInfo.fileSize}</Text>
+              <Text style={styles.sizeBadgeText}>Package Size: {updateInfo.fileSize}</Text>
             </View>
           )}
 
@@ -129,21 +193,57 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
 
           {/* Action Buttons */}
           <View style={styles.actionColumn}>
+            {effectivePhase === 'downloading' && progress ? (
+              <View style={styles.progressBox} testID="update-progress">
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressFill, { width: `${progress.percent}%` }]} />
+                </View>
+                <Text style={styles.progressText}>
+                  {progress.downloadedText} / {progress.totalText} • {progress.percent}% •{' '}
+                  {progress.speedText}
+                </Text>
+              </View>
+            ) : null}
+
+            {effectivePhase === 'error' && errorText ? (
+              <Text style={styles.errorText}>{errorText}</Text>
+            ) : null}
+
             <Pressable
-              style={styles.downloadBtn}
+              style={[styles.downloadBtn, effectivePhase === 'downloading' && styles.downloadBtnDisabled]}
               onPress={handleUpdatePress}
+              disabled={effectivePhase === 'downloading'}
+              accessibilityRole="button"
+              accessibilityLabel={
+                effectivePhase === 'ready'
+                  ? 'Install update'
+                  : effectivePhase === 'error'
+                    ? 'Retry update download'
+                    : 'Download update'
+              }
             >
-              <Ionicons name="cloud-download-outline" size={18} color="#FFFFFF" />
+              {effectivePhase === 'downloading' ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Ionicons
+                  name={effectivePhase === 'ready' ? 'checkmark-circle-outline' : 'cloud-download-outline'}
+                  size={18}
+                  color="#FFFFFF"
+                />
+              )}
               <Text style={styles.downloadBtnText}>
-                Update Now ({updateInfo.fileSize || '70.8 MB'})
+                {effectivePhase === 'downloading'
+                  ? `Downloading… ${progress?.percent ?? 0}%`
+                  : effectivePhase === 'ready'
+                    ? 'Install Update'
+                    : effectivePhase === 'error'
+                      ? 'Retry Download (Resumes)'
+                      : `Update Now${updateInfo.fileSize ? ` (${updateInfo.fileSize})` : ''}`}
               </Text>
             </Pressable>
 
-            {!updateInfo.isMandatory && (
-              <Pressable
-                style={styles.laterBtn}
-                onPress={handleLaterPress}
-              >
+            {!updateInfo.isMandatory && effectivePhase !== 'downloading' && (
+              <Pressable style={styles.laterBtn} onPress={handleLaterPress}>
                 <Text style={styles.laterBtnText}>Remind Me Later</Text>
               </Pressable>
             )}
@@ -359,6 +459,37 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: 0.3,
+  },
+  progressBox: {
+    width: '100%',
+    gap: 8,
+  },
+  progressTrack: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: COLORS.cardBgLight,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 4,
+    backgroundColor: COLORS.accentPrimary,
+  },
+  progressText: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  errorText: {
+    color: COLORS.danger,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  downloadBtnDisabled: {
+    opacity: 0.75,
   },
   laterBtn: {
     minHeight: 44,

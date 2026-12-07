@@ -7,7 +7,6 @@ import {
   Pressable,
   ScrollView,
   TextInput,
-  Alert,
   Linking,
   Platform,
   StatusBar,
@@ -24,6 +23,7 @@ import {
   getPlanDisplayMeta,
   getLiveSupportWhatsapp,
 } from '../store/useProStore';
+import { showAppAlert } from './AppAlert';
 
 interface UserProfileModalProps {
   visible: boolean;
@@ -54,9 +54,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       await Haptics.selectionAsync();
       const res = await pro.syncLicense();
       if (res.updated) {
-        Alert.alert('Synced!', 'Your VIP subscription status & remaining time have been updated.');
+        showAppAlert('Synced!', 'Your VIP subscription status & remaining time have been updated.');
       } else {
-        Alert.alert('Up to Date', 'Your account is already synced with the server.');
+        showAppAlert('Up to Date', 'Your account is already synced with the server.');
       }
     } finally {
       setIsSyncing(false);
@@ -78,16 +78,16 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const handleSaveName = async () => {
     const trimmed = nameInput.trim();
     if (!trimmed) {
-      Alert.alert('Empty Name', 'Please enter a valid display name or reset to your default Guest ID.');
+      showAppAlert('Empty Name', 'Please enter a valid display name or reset to your default Guest ID.');
       return;
     }
     try {
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       await pro.setUserName(trimmed);
       setIsEditingName(false);
-      Alert.alert('Profile Updated', `Your display name has been updated to "${trimmed}". Admin can now identify your account easily.`);
+      showAppAlert('Profile Updated', `Your display name has been updated to "${trimmed}". Admin can now identify your account easily.`);
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Could not save profile name.');
+      showAppAlert('Error', err?.message || 'Could not save profile name.');
     }
   };
 
@@ -97,9 +97,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       await pro.resetToGuestName();
       setNameInput(pro.guestId);
       setIsEditingName(false);
-      Alert.alert('Name Reset', `Display name reset to default "${pro.guestId}".`);
+      showAppAlert('Name Reset', `Display name reset to default "${pro.guestId}".`);
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Could not reset name.');
+      showAppAlert('Error', err?.message || 'Could not reset name.');
     }
   };
 
@@ -125,18 +125,18 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         await Linking.openURL(url);
       } else {
         await handleCopy(url, 'supportText');
-        Alert.alert(
+        showAppAlert(
           'WhatsApp Notice',
           'WhatsApp is not installed. Details copied to clipboard so you can reach us!'
         );
       }
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Could not open WhatsApp.');
+      showAppAlert('Error', err?.message || 'Could not open WhatsApp.');
     }
   };
 
   const handleDeactivate = () => {
-    Alert.alert(
+    showAppAlert(
       'Log Out License',
       'Are you sure you want to deactivate your PRO license on this device?',
       [

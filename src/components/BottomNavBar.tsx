@@ -94,10 +94,17 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
               accessibilityLabel={tab.label}
               accessibilityState={{ selected: isActive }}
               onPress={() => void handlePress(tab.key)}
-              style={[styles.tabButton, isActive && styles.tabButtonActive]}
+              android_ripple={{ color: 'transparent' }}
+              style={({ pressed }) => [
+                styles.tabButton,
+                pressed && styles.tabButtonPressed,
+              ]}
             >
               <View style={styles.iconContainer}>
-                <View style={[styles.iconBox, isActive && styles.iconBoxActive]}>
+                <View
+                  testID={isActive ? 'nav-active-capsule' : undefined}
+                  style={[styles.iconBox, isActive && styles.iconBoxActive]}
+                >
                   <Ionicons
                     name={isActive ? tab.activeIcon : tab.icon}
                     size={21}
@@ -164,8 +171,11 @@ const styles = StyleSheet.create({
     minHeight: 56,
     paddingVertical: SPACING.xs,
     borderRadius: RADIUS.lg,
+    overflow: 'hidden',
   },
-  tabButtonActive: {},
+  tabButtonPressed: {
+    opacity: 0.75,
+  },
   iconContainer: {
     position: 'relative',
     width: 58,
@@ -175,14 +185,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconBox: {
-    width: 58,
+    width: 56,
     height: 32,
-    borderRadius: RADIUS.pill,
+    // Explicit 16dp radius (not 999): huge radii rendered as a square block
+    // behind the active icon on some Android devices.
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconBoxActive: {
     backgroundColor: COLORS.accentSoft,
+    borderColor: COLORS.accentBorder,
   },
   tabLabel: {
     color: COLORS.textMuted,

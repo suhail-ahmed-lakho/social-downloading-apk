@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Alert,
   FlatList,
   Image,
   StyleSheet,
@@ -24,6 +23,7 @@ import {
 import { formatSpeed } from '../services/download/downloadTelemetry';
 import { shareDownloadedMedia } from '../services/download/downloadManager';
 import { NotificationPermissionState } from '../services/notifications/notificationService';
+import { showAppAlert } from './AppAlert';
 
 interface DownloadsScreenProps {
   queue: DownloadQueueSnapshot;
@@ -50,7 +50,7 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
     try {
       await shareDownloadedMedia(item.localUri);
     } catch (err: unknown) {
-      Alert.alert('Share Error', err instanceof Error ? err.message : 'Unable to share file.');
+      showAppAlert('Share Error', err instanceof Error ? err.message : 'Unable to share file.');
     }
   };
 

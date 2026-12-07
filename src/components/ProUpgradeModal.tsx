@@ -7,7 +7,6 @@ import {
   Pressable,
   ScrollView,
   TextInput,
-  Alert,
   ActivityIndicator,
   Linking,
   Platform,
@@ -25,6 +24,7 @@ import {
   buildPaymentProofWhatsAppUrl,
   activateLicenseKey,
 } from '../store/useProStore';
+import { showAppAlert } from './AppAlert';
 
 interface ProUpgradeModalProps {
   visible: boolean;
@@ -57,7 +57,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
 
   const handleActivateKey = async () => {
     if (!licenseKeyInput.trim()) {
-      Alert.alert('Empty License', 'Please paste or enter your OmniSaver PRO license key.');
+      showAppAlert('Empty License', 'Please paste or enter your OmniSaver PRO license key.');
       return;
     }
 
@@ -66,7 +66,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       const res = await activateLicenseKey(licenseKeyInput.trim(), pro.deviceId);
       if (res.success) {
-        Alert.alert('PRO Activated', res.message, [
+        showAppAlert('PRO Activated', res.message, [
           {
             text: 'Enjoy PRO',
             onPress: () => {
@@ -76,10 +76,10 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
           },
         ]);
       } else {
-        Alert.alert('Activation Failed', res.message);
+        showAppAlert('Activation Failed', res.message);
       }
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Could not verify license key.');
+      showAppAlert('Error', err?.message || 'Could not verify license key.');
     } finally {
       setIsActivating(false);
     }
@@ -87,7 +87,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
 
   const handleInstantTidActivation = async () => {
     if (!tidInput.trim()) {
-      Alert.alert(
+      showAppAlert(
         'Transaction ID Required',
         'Please enter your 6-12 digit EasyPaisa, JazzCash, or NayaPay Transaction ID (TID) to activate PRO instantly.'
       );
@@ -99,7 +99,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       const res = await activateLicenseKey(tidInput.trim(), pro.deviceId, selectedPlan);
       if (res.success) {
-        Alert.alert('PRO Activated', res.message, [
+        showAppAlert('PRO Activated', res.message, [
           {
             text: 'Start Using PRO',
             onPress: () => {
@@ -109,10 +109,10 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
           },
         ]);
       } else {
-        Alert.alert('Activation Failed', res.message);
+        showAppAlert('Activation Failed', res.message);
       }
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Could not verify transaction.');
+      showAppAlert('Error', err?.message || 'Could not verify transaction.');
     } finally {
       setIsActivating(false);
     }
@@ -136,13 +136,13 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
         await Linking.openURL(url);
       } else {
         await handleCopy(url, 'proofLink');
-        Alert.alert(
+        showAppAlert(
           'WhatsApp Notice',
           'WhatsApp is not installed. Details copied to clipboard so you can message us directly!'
         );
       }
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Could not open WhatsApp.');
+      showAppAlert('Error', err?.message || 'Could not open WhatsApp.');
     }
   };
 
@@ -448,7 +448,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                   <Pressable
                     style={styles.deactivateBtn}
                     onPress={() => {
-                      Alert.alert('Deactivate License', 'Are you sure you want to log out of PRO?', [
+                      showAppAlert('Deactivate License', 'Are you sure you want to log out of PRO?', [
                         { text: 'Cancel', style: 'cancel' },
                         { text: 'Deactivate', style: 'destructive', onPress: () => void pro.deactivate() },
                       ]);

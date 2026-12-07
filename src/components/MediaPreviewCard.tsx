@@ -5,7 +5,6 @@ import {
   StyleSheet,
   Image,
   Pressable,
-  Alert,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, FontAwesome5, Feather } from '@expo/vector-icons';
@@ -14,6 +13,7 @@ import { COLORS, RADIUS, SHADOWS, SPACING, TOUCH_TARGET } from '../theme/colors'
 import { MediaMetadata, QualityOption } from '../types';
 import { useProStore } from '../store/useProStore';
 import { requestRewardedUnlock } from '../services/ads/adManager';
+import { showAppAlert } from './AppAlert';
 
 interface MediaPreviewCardProps {
   media: MediaMetadata;
@@ -489,7 +489,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
               (selectedOption.quality && selectedOption.quality.includes('320'));
 
             if (!pro.isPro && isVipStream) {
-              Alert.alert(
+              showAppAlert(
                 'VIP Stream Selected',
                 `${selectedOption.quality || selectedOption.label} is an Ultra HD / Lossless stream.\n\nFree users can watch a short ad to unlock this download, or upgrade to OmniSaver PRO for instant 1-tap access forever!`,
                 [

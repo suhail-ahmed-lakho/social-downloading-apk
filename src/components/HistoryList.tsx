@@ -6,7 +6,6 @@ import {
   FlatList,
   Image,
   Pressable,
-  Alert,
   ScrollView,
 } from 'react-native';
 import { Ionicons, Feather, FontAwesome5 } from '@expo/vector-icons';
@@ -15,6 +14,7 @@ import { COLORS, RADIUS, SHADOWS, SPACING, TOUCH_TARGET } from '../theme/colors'
 import { EmptyState, ScreenHeader } from './ui';
 import { DownloadHistoryItem } from '../types';
 import { AdBannerSlot } from './AdBannerSlot';
+import { showAppAlert } from './AppAlert';
 
 type MediaFilterType = 'all' | 'videos' | 'audio' | 'images';
 
@@ -64,7 +64,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
   const [activeFilter, setActiveFilter] = useState<MediaFilterType>('all');
 
   const confirmClearAll = () => {
-    Alert.alert(
+    showAppAlert(
       'Clear History',
       'Are you sure you want to remove all items from download history?',
       [
@@ -241,6 +241,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={styles.filtersScroll}
         contentContainerStyle={styles.filtersBar}
       >
         {filterChips.map((chip) => {
@@ -260,7 +261,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
               <Ionicons
                 name={chip.icon}
                 size={12}
-                color={isSelected ? '#FFFFFF' : COLORS.textMuted}
+                color={isSelected ? COLORS.onAccent : COLORS.textMuted}
               />
               <Text style={[styles.filterChipText, isSelected && styles.filterChipTextActive]}>
                 {chip.label} ({chip.count})
@@ -316,8 +317,17 @@ const styles = StyleSheet.create({
     color: COLORS.danger,
     fontWeight: '800',
   },
+  // Fixed-height strip: without flexGrow/flexShrink locks the horizontal
+  // ScrollView stretches to fill leftover column space when the filtered
+  // list is empty, turning the chips into giant vertical capsules.
+  filtersScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
+    height: TOUCH_TARGET + SPACING.md,
+  },
   filtersBar: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: SPACING.sm,
     paddingHorizontal: SPACING.xl,
     paddingBottom: SPACING.md,
@@ -325,10 +335,10 @@ const styles = StyleSheet.create({
   filterChip: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'center',
     gap: 6,
-    minHeight: TOUCH_TARGET,
+    height: TOUCH_TARGET,
     paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.cardBg,
     borderWidth: 1,
@@ -345,11 +355,13 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   filterChipTextActive: {
-    color: '#FFFFFF',
+    color: COLORS.onAccent,
     fontWeight: '700',
   },
   filterEmptyBox: {
+    flex: 1,
     paddingVertical: 40,
+    paddingHorizontal: SPACING.xl,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
