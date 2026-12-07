@@ -1,5 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { UPDATE_CONFIG, CURRENT_APP_VERSION, AppReleaseManifest } from '../../config/updateConfig';
+import {
+  UPDATE_CONFIG,
+  CURRENT_APP_VERSION,
+  CURRENT_VERSION_CODE,
+  AppReleaseManifest,
+} from '../../config/updateConfig';
 
 export interface UpdateCheckResult {
   hasUpdate: boolean;
@@ -39,46 +44,56 @@ export function compareVersions(a: string, b: string): number {
 /**
  * Check for updates from LookNow website API (Independent of GitHub visibility)
  */
+async function fetchManifest(manifestUrl: string): Promise<AppReleaseManifest | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    const response = await fetch(manifestUrl, {
+      signal: controller.signal,
+      headers: {
+        'Cache-Control': 'no-cache',
+        Pragma: 'no-cache',
+        Accept: 'application/json',
+      },
+    });
+    if (!response.ok) return null;
+    const manifest = (await response.json()) as Partial<AppReleaseManifest>;
+    if (!manifest || typeof manifest.version !== 'string' || !manifest.version.trim()) {
+      return null;
+    }
+    return manifest as AppReleaseManifest;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function checkForAppUpdates(forceCheck: boolean = false): Promise<UpdateCheckResult> {
   const currentVersion = CURRENT_APP_VERSION;
 
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
-
     let manifest: AppReleaseManifest | null = null;
-
-    // Check LookNow SaaS update endpoints
-    const candidateUrls = [
+    for (const manifestUrl of [
       UPDATE_CONFIG.remoteManifestUrl,
       UPDATE_CONFIG.fallbackManifestUrl,
-    ];
-
-    for (const manifestUrl of candidateUrls) {
+    ]) {
       if (!manifestUrl) continue;
-      try {
-        const response = await fetch(manifestUrl, {
-          signal: controller.signal,
-          headers: {
-            'Cache-Control': 'no-cache',
-            Pragma: 'no-cache',
-            Accept: 'application/json',
-          },
-        });
-
-        if (response.ok) {
-          manifest = await response.json();
-          if (manifest && manifest.version) break;
-        }
-      } catch (_) {}
+      manifest = await fetchManifest(manifestUrl);
+      if (manifest) break;
     }
 
-    clearTimeout(timer);
+    if (manifest) {
+      const manifestVersionCode =
+        typeof manifest.versionCode === 'number' ? manifest.versionCode : 0;
+      const hasUpdate =
+        manifestVersionCode > CURRENT_VERSION_CODE ||
+        compareVersions(manifest.version, currentVersion) > 0;
+      const changelog =
+        Array.isArray(manifest.changelog) && manifest.changelog.length > 0
+          ? manifest.changelog.filter((entry) => typeof entry === 'string')
+          : ['Performance improvements and latest video stream engine optimizations.'];
 
-    if (manifest && manifest.version) {
-      const hasUpdate = compareVersions(manifest.version, currentVersion) > 0;
-
-      // If user previously dismissed this exact version and it's not forced or mandatory, skip popup
       if (hasUpdate && !forceCheck && !manifest.mandatory) {
         const dismissedVersion = await AsyncStorage.getItem(DISMISSED_UPDATE_KEY);
         if (dismissedVersion === manifest.version) {
@@ -87,10 +102,11 @@ export async function checkForAppUpdates(forceCheck: boolean = false): Promise<U
             isMandatory: false,
             currentVersion,
             latestVersion: manifest.version,
-            releaseTitle: manifest.releaseTitle,
+            releaseTitle: manifest.releaseTitle || `OmniSaver v${manifest.version}`,
+            releaseDate: manifest.releaseDate,
             downloadUrl: manifest.downloadUrl || UPDATE_CONFIG.defaultDownloadUrl,
-            fileSize: manifest.fileSize || '15.4 MB',
-            changelog: manifest.changelog || [],
+            fileSize: manifest.fileSize,
+            changelog,
           };
         }
       }
@@ -103,10 +119,8 @@ export async function checkForAppUpdates(forceCheck: boolean = false): Promise<U
         releaseTitle: manifest.releaseTitle || `OmniSaver v${manifest.version}`,
         releaseDate: manifest.releaseDate,
         downloadUrl: manifest.downloadUrl || UPDATE_CONFIG.defaultDownloadUrl,
-        fileSize: manifest.fileSize || '15.4 MB',
-        changelog: Array.isArray(manifest.changelog) && manifest.changelog.length > 0
-          ? manifest.changelog
-          : ['Performance improvements and latest video stream engine optimizations.'],
+        fileSize: manifest.fileSize,
+        changelog,
       };
     }
   } catch (err) {
@@ -130,5 +144,5 @@ export async function checkForAppUpdates(forceCheck: boolean = false): Promise<U
 export async function dismissUpdateVersion(version: string): Promise<void> {
   try {
     await AsyncStorage.setItem(DISMISSED_UPDATE_KEY, version);
-  } catch (_) {}
+  } catch {}
 }
