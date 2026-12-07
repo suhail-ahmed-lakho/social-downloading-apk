@@ -1,4 +1,5 @@
 // OmniSaver Universal Database Layer
+import { BUNDLED_RELEASE_MANIFEST } from "./releaseManifest";
 export type EventSource = "website" | "mobile_app";
 export type EventAction = "visit" | "extract" | "download" | "apk_click" | "heartbeat" | "login";
 
@@ -95,21 +96,11 @@ const DEFAULT_CONFIG: AppRemoteConfig = {
     admobRewardedId: "ca-app-pub-3940256099942544/5224354917",
   },
   versionConfig: {
-    latestVersion: "1.0.20",
-    versionCode: 10020,
-    apkDownloadUrl: "https://looknow.cyou/api/download/apk",
+    latestVersion: BUNDLED_RELEASE_MANIFEST.version,
+    versionCode: BUNDLED_RELEASE_MANIFEST.versionCode,
+    apkDownloadUrl: BUNDLED_RELEASE_MANIFEST.downloadUrl,
     forceUpdate: false,
-    releaseNotes: [
-      "OmniSaver v1.0.20 Luxury Edition by Lakho's Team",
-      "Single Monthly VIP Pass at Rs. 150 (30 Days) with instant activation",
-      "Unified Free vs PRO Tier state consistency across header, profile & banners",
-      "Clean Minimalist Bottom Navigation Bar with refined active tab styling",
-      "Fixed horizontal category chips row padding (no clipping on right edge)",
-      "Dark obsidian thumbnail skeleton fallbacks for Instagram & recent downloads",
-      "Enhanced safe-area top insets for modern notch & punch-hole screens",
-      "Real production Easypaisa, NayaPay & SadaPay payment channels",
-      "Synchronized plan confirmation in Local Payment submission tab",
-    ],
+    releaseNotes: [...BUNDLED_RELEASE_MANIFEST.changelog],
   },
   proPricing: {
     monthly: 150,
