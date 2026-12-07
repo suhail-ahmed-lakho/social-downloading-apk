@@ -147,8 +147,8 @@ export function getPlanDisplayMeta(
     return {
       title: 'Free Tier',
       badge: 'FREE',
-      badgeColor: '#64748B',
-      accentGradient: ['#334155', '#1E293B'],
+      badgeColor: '#7E90A7',
+      accentGradient: ['#2A3A4F', '#162033'],
       isGrace: false,
       description: 'Standard speed • 2 Private IG captures / day',
     };
@@ -159,8 +159,8 @@ export function getPlanDisplayMeta(
     return {
       title: '24h Grace PRO',
       badge: '24H GRACE',
-      badgeColor: '#F59E0B',
-      accentGradient: ['#F59E0B', '#B45309'],
+      badgeColor: '#FBBF24',
+      accentGradient: ['#FBBF24', '#B45309'],
       isGrace: true,
       description: 'Instant full access while bank receipt is verified',
     };
@@ -171,8 +171,8 @@ export function getPlanDisplayMeta(
       return {
         title: 'Yearly Obsidian VIP',
         badge: 'YEARLY VIP',
-        badgeColor: '#F59E0B',
-        accentGradient: ['#F59E0B', '#78350F'],
+        badgeColor: '#FBBF24',
+        accentGradient: ['#FBBF24', '#78350F'],
         isGrace: false,
         description: 'Permanent VIP suite • Studio master MP3 & 4K UHD',
       };
@@ -187,7 +187,7 @@ export function getPlanDisplayMeta(
       };
     case 'monthly':
       return {
-        title: 'Monthly VIP PRO',
+        title: 'Monthly Pro',
         badge: 'MONTHLY VIP',
         badgeColor: '#3B82F6',
         accentGradient: ['#3B82F6', '#1D4ED8'],
@@ -198,8 +198,8 @@ export function getPlanDisplayMeta(
       return {
         title: 'OmniSaver PRO',
         badge: 'ACTIVE PRO',
-        badgeColor: '#10B981',
-        accentGradient: ['#10B981', '#047857'],
+        badgeColor: '#34D399',
+        accentGradient: ['#34D399', '#047857'],
         isGrace: false,
         description: 'Full premium downloading unlocked',
       };
@@ -234,7 +234,7 @@ export const PAYMENT_CHANNELS = [
     accountNumber: '03078235748',
     accountTitle: 'Suhail Ahmed',
     badge: 'Zero Fees',
-    color: '#FF6B00',
+    color: '#22D3EE',
   },
   {
     id: 'sadapay',
@@ -270,7 +270,7 @@ export function getLivePaymentChannels() {
         accountNumber: nayapay.accountId || '03078235748',
         accountTitle: nayapay.title || 'Suhail Ahmed',
         badge: 'Zero Fees',
-        color: '#FF6B00',
+        color: '#22D3EE',
       },
       {
         id: 'sadapay',
@@ -399,8 +399,21 @@ export async function resetToGuestName(): Promise<void> {
   await updateUserName(guestId);
 }
 
-// Initialize & load persisted PRO store from storage
-export async function initializeProStore(): Promise<ProState> {
+let initializeInFlight: Promise<ProState> | null = null;
+
+// Initialize & load persisted PRO store from storage (singleton: many
+// components subscribe at startup and must not race duplicate init,
+// telemetry, config fetches, or device-id creation).
+export function initializeProStore(): Promise<ProState> {
+  if (proState.initialized) return Promise.resolve({ ...proState });
+  if (initializeInFlight) return initializeInFlight;
+  initializeInFlight = initializeProStoreInternal().finally(() => {
+    initializeInFlight = null;
+  });
+  return initializeInFlight;
+}
+
+async function initializeProStoreInternal(): Promise<ProState> {
   try {
     const [savedIsPro, savedPlan, savedExpiry, savedDeviceId, savedCaptures, savedKey, savedUserName] =
       await Promise.all([
@@ -557,7 +570,7 @@ export async function activateLicenseKey(
         message: backendResult.error,
       };
     }
-  } catch (_) {
+  } catch {
     // Continue to offline verification fallback
   }
 
@@ -712,6 +725,8 @@ export function buildPaymentProofWhatsAppUrl(params: {
 }
 
 let isSyncingLicense = false;
+let lastLicenseSyncAt = 0;
+const LICENSE_SYNC_MIN_INTERVAL_MS = 60_000;
 
 // Sync live PRO license status, expiry time & admin notifications from central server
 export async function syncLicenseWithBackend(): Promise<{
@@ -722,8 +737,12 @@ export async function syncLicenseWithBackend(): Promise<{
   if (!proState.deviceId || proState.deviceId === 'OMNI-LOAD-ING0' || isSyncingLicense) {
     return { updated: false, isPro: proState.isPro, expiryTimestamp: proState.expiryTimestamp };
   }
+  if (Date.now() - lastLicenseSyncAt < LICENSE_SYNC_MIN_INTERVAL_MS) {
+    return { updated: false, isPro: proState.isPro, expiryTimestamp: proState.expiryTimestamp };
+  }
 
   isSyncingLicense = true;
+  lastLicenseSyncAt = Date.now();
   try {
     const syncData = await fetchDeviceLicenseStatus(proState.deviceId);
     if (!syncData || !syncData.success) {
@@ -792,7 +811,7 @@ export async function syncLicenseWithBackend(): Promise<{
         if (!dispatchedServerNotif) {
           const remaining = calculateRemainingTime(serverExpiry);
           void dispatchLocalNotification({
-            title: newlyActivated ? '⚡ VIP PRO Activated!' : '🎉 VIP PRO Time Updated!',
+            title: newlyActivated ? 'OmniSaver Pro activated' : 'OmniSaver Pro extended',
             body: `Your ${proState.planType.toUpperCase()} VIP pass is active (${remaining.formatted}).`,
             category: 'system',
             channelId: CHANNELS.ANNOUNCEMENTS,
@@ -822,7 +841,7 @@ export async function syncLicenseWithBackend(): Promise<{
 
       if (!dispatchedServerNotif) {
         void dispatchLocalNotification({
-          title: '⚠️ VIP PRO Status Ended',
+          title: 'OmniSaver Pro ended',
           body: 'Your PRO subscription has expired or was deactivated.',
           category: 'system',
           channelId: CHANNELS.ANNOUNCEMENTS,
