@@ -3,7 +3,6 @@ import {
   StyleSheet,
   View,
   ScrollView,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Text,
@@ -62,6 +61,7 @@ import {
   dismissUpdateVersion,
   UpdateCheckResult,
 } from './src/services/update/updateChecker';
+import { AppAlertProvider, showAppAlert } from './src/components/AppAlert';
 import { CURRENT_APP_VERSION } from './src/config/updateConfig';
 import { Ionicons, FontAwesome5, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { UserProfileModal } from './src/components/UserProfileModal';
@@ -177,14 +177,14 @@ function AppContent() {
         setUpdateInfo(res);
         setShowUpdateModal(true);
       } else if (isManual) {
-        Alert.alert(
+        showAppAlert(
           'OmniSaver Up to Date',
           `You are using the latest version (v${CURRENT_APP_VERSION}) by Lakho's team.`
         );
       }
     } catch (err: any) {
       if (isManual) {
-        Alert.alert('Update Check', err?.message || 'Could not connect to update service. Please verify your connection.');
+        showAppAlert('Update Check', err?.message || 'Could not connect to update service. Please verify your connection.');
       }
     }
   };
@@ -254,7 +254,7 @@ function AppContent() {
     const raw = typeof targetUrlToFetch === 'string' ? targetUrlToFetch : url;
     const trimmed = cleanInputUrl(raw);
     if (!trimmed) {
-      Alert.alert('Empty Link', 'Please paste a TikTok, Instagram, YouTube, or Pinterest link first.');
+      showAppAlert('Empty Link', 'Please paste a TikTok, Instagram, YouTube, or Pinterest link first.');
       return;
     }
 
@@ -280,7 +280,7 @@ function AppContent() {
         setBrowserInitialUrl(trimmed);
         setShowInstagramBrowser(true);
       } else {
-        Alert.alert(
+        showAppAlert(
           'Extraction Error',
           err.message || 'Unable to fetch video details. Please verify the link is active.'
         );
@@ -358,7 +358,7 @@ function AppContent() {
 
       setActiveTab('queue');
     } catch (err: any) {
-      Alert.alert('Download Error', err.message || 'Failed to queue the download.');
+      showAppAlert('Download Error', err.message || 'Failed to queue the download.');
     }
   };
 
@@ -371,7 +371,7 @@ function AppContent() {
     try {
       await shareDownloadedMedia(localUri);
     } catch (err: any) {
-      Alert.alert('Share Error', err.message || 'Could not share the file.');
+      showAppAlert('Share Error', err.message || 'Could not share the file.');
     }
   };
 
@@ -1403,7 +1403,9 @@ const styles = StyleSheet.create({
 export default function App() {
   return (
     <SafeAreaProvider>
-      <AppContent />
+      <AppAlertProvider>
+        <AppContent />
+      </AppAlertProvider>
     </SafeAreaProvider>
   );
 }
