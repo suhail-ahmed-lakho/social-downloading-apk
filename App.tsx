@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -7,24 +7,16 @@ import {
   KeyboardAvoidingView,
   Platform,
   Text,
-  TouchableOpacity,
+  Pressable,
   Image,
   LogBox,
   ActivityIndicator,
-  StatusBar as RNStatusBar,
   AppState,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
-
-LogBox.ignoreLogs([
-  'Due to changes in Androids permission requirements',
-  'Due to changes in Android',
-  "Can't open url:",
-  "Can't open url: intent://",
-  'SafeAreaView has been deprecated',
-]);
 
 import { Header } from './src/components/Header';
 import { PlatformPills } from './src/components/PlatformPills';
@@ -38,6 +30,7 @@ import { AlertsScreen } from './src/components/AlertsScreen';
 import { OpeningSplashScreen } from './src/components/OpeningSplashScreen';
 import { UpdateModal } from './src/components/UpdateModal';
 import { AdBannerSlot } from './src/components/AdBannerSlot';
+import { SkeletonLines } from './src/components/ui';
 import { ProUpgradeModal } from './src/components/ProUpgradeModal';
 import { useProStore, syncLicenseWithBackend } from './src/store/useProStore';
 import { COLORS } from './src/theme/colors';
@@ -73,13 +66,24 @@ import { CURRENT_APP_VERSION } from './src/config/updateConfig';
 import { Ionicons, FontAwesome5, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { UserProfileModal } from './src/components/UserProfileModal';
 
+LogBox.ignoreLogs([
+  'Due to changes in Androids permission requirements',
+  'Due to changes in Android',
+  "Can't open url:",
+  "Can't open url: intent://",
+  'SafeAreaView has been deprecated',
+]);
+
+
 const NativeInstagramBrowserModal =
   Platform.OS !== 'web'
-    ? (require('./src/components/InstagramBrowserModal').InstagramBrowserModal as React.ComponentType<any>)
+    ? // eslint-disable-next-line @typescript-eslint/no-require-imports -- native-only lazy load keeps WebView out of web bundle
+      (require('./src/components/InstagramBrowserModal').InstagramBrowserModal as React.ComponentType<any>)
     : null;
 const NativeHeadlessInstagramExtractor =
   Platform.OS !== 'web'
-    ? (require('./src/components/HeadlessInstagramExtractor').HeadlessInstagramExtractor as React.ComponentType<any>)
+    ? // eslint-disable-next-line @typescript-eslint/no-require-imports -- native-only lazy load keeps WebView out of web bundle
+      (require('./src/components/HeadlessInstagramExtractor').HeadlessInstagramExtractor as React.ComponentType<any>)
     : null;
 
 const RecentCardThumbnail: React.FC<{ item: DownloadHistoryItem }> = ({ item }) => {
@@ -116,12 +120,14 @@ const RecentCardThumbnail: React.FC<{ item: DownloadHistoryItem }> = ({ item }) 
   );
 };
 
-export default function App() {
+function AppContent() {
+  const insets = useSafeAreaInsets();
   const [showSplash, setShowSplash] = useState(true);
   const [url, setUrl] = useState('');
   const [activeTab, setActiveTab] = useState<AppTab>('download');
   const [selectedPlatform, setSelectedPlatform] = useState<PlatformType | 'all'>('all');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analyzeAttempt, setAnalyzeAttempt] = useState(1);
   const [currentMedia, setCurrentMedia] = useState<MediaMetadata | null>(null);
   const [historyItems, setHistoryItems] = useState<DownloadHistoryItem[]>([]);
   const [showHowToModal, setShowHowToModal] = useState(false);
@@ -137,13 +143,57 @@ export default function App() {
     platform: string;
   } | null>(null);
   const lastHandledClipboardUrl = useRef<string>('');
+  const fetchRequestIdRef = useRef(0);
+  const urlRef = useRef('');
+  useEffect(() => {
+    urlRef.current = url;
+  }, [url]);
 
   const queue = useDownloadQueue();
   const notificationState = useNotifications();
   const pro = useProStore();
 
+  const loadHistory = async () => {
+    const list = await getDownloadHistory();
+    setHistoryItems(list);
+  };
+
+  const checkClipboard = async () => {
+    const clip = await getClipboardUrl();
+    if (
+      clip &&
+      clip.isValidMedia &&
+      clip.text !== urlRef.current &&
+      clip.text !== lastHandledClipboardUrl.current
+    ) {
+      setClipboardBanner({ text: clip.text, platform: clip.platform });
+    }
+  };
+
+  const handleCheckForUpdates = async (isManual: boolean = false) => {
+    try {
+      const res = await checkForAppUpdates(isManual);
+      if (res.hasUpdate) {
+        setUpdateInfo(res);
+        setShowUpdateModal(true);
+      } else if (isManual) {
+        Alert.alert(
+          'OmniSaver Up to Date',
+          `You are using the latest version (v${CURRENT_APP_VERSION}) by Lakho's team.`
+        );
+      }
+    } catch (err: any) {
+      if (isManual) {
+        Alert.alert('Update Check', err?.message || 'Could not connect to update service. Please verify your connection.');
+      }
+    }
+  };
+
+
   // Load history & subscribe to completed background downloads on mount
   useEffect(() => {
+    // Initial external-data synchronization on mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadHistory();
     void checkClipboard();
 
@@ -167,12 +217,13 @@ export default function App() {
       }
     });
 
-    // Live 25s pulse sync while app is open in foreground
+    // License/notification sync is throttled inside the store; a slow
+    // foreground pulse is enough and keeps network/battery use minimal.
     const liveSyncInterval = setInterval(() => {
       if (AppState.currentState === 'active') {
         void syncLicenseWithBackend();
       }
-    }, 25000);
+    }, 5 * 60 * 1000);
 
     return () => {
       unsubCompleted();
@@ -181,23 +232,6 @@ export default function App() {
       clearInterval(liveSyncInterval);
     };
   }, []);
-
-  const loadHistory = async () => {
-    const list = await getDownloadHistory();
-    setHistoryItems(list);
-  };
-
-  const checkClipboard = async () => {
-    const clip = await getClipboardUrl();
-    if (
-      clip &&
-      clip.isValidMedia &&
-      clip.text !== url &&
-      clip.text !== lastHandledClipboardUrl.current
-    ) {
-      setClipboardBanner({ text: clip.text, platform: clip.platform });
-    }
-  };
 
   const handleApplyClipboard = () => {
     if (clipboardBanner) {
@@ -224,15 +258,24 @@ export default function App() {
       return;
     }
 
+    const requestId = fetchRequestIdRef.current + 1;
+    fetchRequestIdRef.current = requestId;
     lastHandledClipboardUrl.current = trimmed;
     setClipboardBanner(null);
     setIsAnalyzing(true);
+    setAnalyzeAttempt(1);
     setCurrentMedia(null);
 
     try {
-      const media = await extractMedia(trimmed);
+      const media = await extractMedia(trimmed, {
+        onRetry: (attempt) => {
+          if (fetchRequestIdRef.current === requestId) setAnalyzeAttempt(attempt);
+        },
+      });
+      if (fetchRequestIdRef.current !== requestId) return;
       setCurrentMedia(media);
     } catch (err: any) {
+      if (fetchRequestIdRef.current !== requestId) return;
       if (err instanceof InstagramRequiresBrowserError || err.isInstagramLoginRequired) {
         setBrowserInitialUrl(trimmed);
         setShowInstagramBrowser(true);
@@ -243,7 +286,9 @@ export default function App() {
         );
       }
     } finally {
-      setIsAnalyzing(false);
+      if (fetchRequestIdRef.current === requestId) {
+        setIsAnalyzing(false);
+      }
     }
   };
 
@@ -317,25 +362,6 @@ export default function App() {
     }
   };
 
-  const handleCheckForUpdates = async (isManual: boolean = false) => {
-    try {
-      const res = await checkForAppUpdates(isManual);
-      if (res.hasUpdate) {
-        setUpdateInfo(res);
-        setShowUpdateModal(true);
-      } else if (isManual) {
-        Alert.alert(
-          'OmniSaver Up to Date',
-          `You are using the latest version (v${CURRENT_APP_VERSION}) by Lakho's team.`
-        );
-      }
-    } catch (err: any) {
-      if (isManual) {
-        Alert.alert('Update Check', err?.message || 'Could not connect to update service. Please verify your connection.');
-      }
-    }
-  };
-
   const handleDismissUpdate = async (version: string) => {
     await dismissUpdateVersion(version);
     setShowUpdateModal(false);
@@ -360,7 +386,7 @@ export default function App() {
   };
 
   return (
-    <View style={styles.safeArea}>
+    <View style={[styles.safeArea, { paddingTop: Math.max(insets.top, 8) }]}>
       <StatusBar style="light" />
 
       {/* Opening Splash Animation */}
@@ -388,13 +414,14 @@ export default function App() {
         {/* Floating Clipboard Detection Toast */}
         {clipboardBanner && activeTab === 'download' && (
           <View style={styles.clipboardBanner}>
-            <TouchableOpacity
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Paste detected link and fetch media"
               style={styles.clipBannerTouch}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                 handleApplyClipboard();
               }}
-              activeOpacity={0.88}
             >
               <View style={styles.clipLeft}>
                 <View style={styles.clipIconCircle}>
@@ -419,15 +446,17 @@ export default function App() {
                 <Ionicons name="arrow-down-circle-outline" size={14} color="#FFFFFF" style={{ marginRight: 5 }} />
                 <Text style={styles.clipActionText}>Paste & Fetch</Text>
               </LinearGradient>
-            </TouchableOpacity>
+            </Pressable>
 
-            <TouchableOpacity
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss detected link"
               style={styles.clipDismissBtn}
               onPress={handleDismissClipboard}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
               <Ionicons name="close" size={16} color={COLORS.textMuted} />
-            </TouchableOpacity>
+            </Pressable>
           </View>
         )}
 
@@ -440,17 +469,18 @@ export default function App() {
           >
             {/* User Account & VIP Subscription Status Strip */}
             <View style={styles.accountStatusStrip}>
-              <TouchableOpacity
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Open profile"
                 style={styles.accountStripLeft}
                 onPress={() => {
                   Haptics.selectionAsync();
                   setShowUserProfileModal(true);
                 }}
-                activeOpacity={0.82}
               >
                 <View style={[styles.avatarMiniWrap, pro.isPro && styles.avatarMiniWrapPro]}>
                   {pro.isPro ? (
-                    <MaterialCommunityIcons name="crown" size={13} color="#FBBF24" />
+                    <MaterialCommunityIcons name="crown" size={13} color="#E8C87A" />
                   ) : (
                     <LinearGradient
                       colors={['#3B82F6', '#1D4ED8']}
@@ -468,14 +498,14 @@ export default function App() {
                     <Feather name="edit-2" size={11} color={COLORS.textMuted} />
                   </View>
                   <Text style={styles.accountSubText} numberOfLines={1}>
-                    {pro.isPro ? pro.planMeta.title : `Free Plan • ${pro.guestId}`}
+                    {pro.isPro ? pro.planMeta.title : 'Free Plan'}
                   </Text>
                 </View>
-              </TouchableOpacity>
+              </Pressable>
 
               <View style={styles.accountStripRight}>
                 {pro.isPro ? (
-                  <TouchableOpacity
+                  <Pressable
                     onPress={() => {
                       Haptics.selectionAsync();
                       setShowUserProfileModal(true);
@@ -484,33 +514,31 @@ export default function App() {
                       styles.proTimePill,
                       pro.remainingTime.isGrace && styles.proTimePillGrace,
                     ]}
-                    activeOpacity={0.82}
                   >
                     <Ionicons
                       name="timer-outline"
                       size={12}
-                      color={pro.remainingTime.isGrace ? '#F59E0B' : '#10B981'}
+                      color={pro.remainingTime.isGrace ? '#FBBF24' : '#34D399'}
                     />
                     <Text
                       style={[
                         styles.proTimePillText,
-                        pro.remainingTime.isGrace && { color: '#FBBF24' },
+                        pro.remainingTime.isGrace && { color: '#E8C87A' },
                       ]}
                     >
                       {pro.remainingTime.shortLabel}
                     </Text>
-                  </TouchableOpacity>
+                  </Pressable>
                 ) : (
-                  <TouchableOpacity
+                  <Pressable
                     onPress={() => {
                       Haptics.selectionAsync();
                       setShowProUpgradeModal(true);
                     }}
                     style={styles.freeUpgradePill}
-                    activeOpacity={0.82}
                   >
                     <Text style={styles.freeUpgradePillText}>Upgrade PRO ›</Text>
-                  </TouchableOpacity>
+                  </Pressable>
                 )}
               </View>
             </View>
@@ -528,9 +556,8 @@ export default function App() {
               const pct = Math.min(100, Math.max(0, Math.round(activeTask.telemetry?.percent || 0)));
               const speed = activeTask.telemetry?.speedText;
               return (
-                <TouchableOpacity
+                <Pressable
                   style={styles.liveDownloadStrip}
-                  activeOpacity={0.85}
                   onPress={() => {
                     Haptics.selectionAsync();
                     setActiveTab('queue');
@@ -550,7 +577,7 @@ export default function App() {
                   <View style={styles.liveDlTrack}>
                     <View style={[styles.liveDlFill, { width: `${pct}%` }]} />
                   </View>
-                </TouchableOpacity>
+                </Pressable>
               );
             })()}
 
@@ -573,6 +600,8 @@ export default function App() {
                 onChangeUrl={(newUrl) => {
                   setUrl(newUrl);
                   if (!newUrl) {
+                    fetchRequestIdRef.current += 1;
+                    setIsAnalyzing(false);
                     setCurrentMedia(null);
                   }
                 }}
@@ -585,9 +614,8 @@ export default function App() {
             {!currentMedia && (
               <View style={styles.capabilitiesContainer}>
                 <View style={styles.capabilitiesRow}>
-                  <TouchableOpacity
+                  <Pressable
                     style={styles.capabilityBadge}
-                    activeOpacity={0.82}
                     onPress={() => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                       setBrowserInitialUrl(url.trim() || 'https://www.instagram.com');
@@ -603,16 +631,15 @@ export default function App() {
                       <FontAwesome5 name="instagram" size={15} color="#FFFFFF" />
                     </LinearGradient>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.capabilityText}>IG Browser</Text>
+                      <Text style={styles.capabilityText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>IG Browser</Text>
                       <Text style={styles.capabilitySub} numberOfLines={1}>
                         Private Reels
                       </Text>
                     </View>
-                  </TouchableOpacity>
+                  </Pressable>
 
-                  <TouchableOpacity
+                  <Pressable
                     style={styles.capabilityBadge}
-                    activeOpacity={0.82}
                     onPress={() => {
                       Haptics.selectionAsync();
                       setActiveTab(queue.activeCount > 0 ? 'queue' : 'history');
@@ -624,19 +651,19 @@ export default function App() {
                         {
                           backgroundColor:
                             queue.activeCount > 0
-                              ? 'rgba(255, 94, 58, 0.16)'
-                              : 'rgba(16, 185, 129, 0.16)',
+                              ? 'rgba(34, 211, 238, 0.16)'
+                              : 'rgba(52, 211, 153, 0.16)',
                         },
                       ]}
                     >
                       <Ionicons
                         name={queue.activeCount > 0 ? 'cloud-download' : 'folder-open'}
                         size={16}
-                        color={queue.activeCount > 0 ? COLORS.accentPrimary : '#10B981'}
+                        color={queue.activeCount > 0 ? COLORS.accentPrimary : '#34D399'}
                       />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.capabilityText}>
+                      <Text style={styles.capabilityText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
                         {queue.activeCount > 0 ? 'Active Queue' : 'Saved Vault'}
                       </Text>
                       <Text style={styles.capabilitySub} numberOfLines={1}>
@@ -645,7 +672,7 @@ export default function App() {
                           : `${historyItems.length} ${historyItems.length === 1 ? 'file' : 'files'}`}
                       </Text>
                     </View>
-                  </TouchableOpacity>
+                  </Pressable>
                 </View>
               </View>
             )}
@@ -654,7 +681,7 @@ export default function App() {
             {isAnalyzing && (
               <View style={styles.analyzingCard}>
                 <LinearGradient
-                  colors={['#171B28', '#0F121C']}
+                  colors={['#162033', '#0B1220']}
                   style={styles.analyzingCardGradient}
                 >
                   <View style={styles.analyzingSpinnerFrame}>
@@ -671,8 +698,11 @@ export default function App() {
                         : 'Extracting 4K & Audio Streams...'}
                     </Text>
                     <Text style={styles.analyzingSub}>
-                      Analyzing link & generating direct download links...
+                      {analyzeAttempt > 1
+                        ? `Service was slow — retrying automatically (${analyzeAttempt}/3), no need to paste again…`
+                        : 'Analyzing link & generating direct download links...'}
                     </Text>
+                    <SkeletonLines testID="analyzing-skeleton" />
                   </View>
                 </LinearGradient>
               </View>
@@ -681,6 +711,7 @@ export default function App() {
             {/* Media Result & Download Card */}
             {currentMedia && (
               <MediaPreviewCard
+                key={`${currentMedia.id || currentMedia.originalUrl}-${selectedPlatform}`}
                 media={currentMedia}
                 onDownload={handleDownload}
                 activeQueueCount={queue.activeCount}
@@ -698,7 +729,7 @@ export default function App() {
                     <Ionicons name="time-outline" size={15} color={COLORS.accentPrimary} />
                     <Text style={styles.sectionTitle}>RECENTLY SAVED</Text>
                   </View>
-                  <TouchableOpacity
+                  <Pressable
                     onPress={() => {
                       Haptics.selectionAsync();
                       setActiveTab('history');
@@ -706,7 +737,7 @@ export default function App() {
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   >
                     <Text style={styles.seeAllText}>View All ({historyItems.length}) ›</Text>
-                  </TouchableOpacity>
+                  </Pressable>
                 </View>
                 <ScrollView
                   horizontal
@@ -714,10 +745,9 @@ export default function App() {
                   contentContainerStyle={styles.recentCarousel}
                 >
                   {historyItems.slice(0, 6).map((item) => (
-                    <TouchableOpacity
+                    <Pressable
                       key={item.id}
                       style={styles.recentCard}
-                      activeOpacity={0.82}
                       onPress={() => {
                         Haptics.selectionAsync();
                         handleShare(item.localUri);
@@ -735,7 +765,7 @@ export default function App() {
                       <View style={styles.recentShareBtn}>
                         <Ionicons name="share-social-outline" size={13} color={COLORS.textPrimary} />
                       </View>
-                    </TouchableOpacity>
+                    </Pressable>
                   ))}
                 </ScrollView>
               </View>
@@ -744,7 +774,7 @@ export default function App() {
             {/* Ad / VIP Upgrade Placement Slot */}
             <AdBannerSlot
               placement="home"
-              style={{ paddingHorizontal: 20, marginTop: 10 }}
+              style={{ marginTop: 10 }}
               onPress={() => setShowProUpgradeModal(true)}
             />
           </ScrollView>
@@ -764,6 +794,7 @@ export default function App() {
             onShare={handleShare}
             onDelete={handleDeleteHistory}
             onClearAll={handleClearAllHistory}
+            onOpenProUpgrade={() => setShowProUpgradeModal(true)}
           />
         )}
 
@@ -796,6 +827,7 @@ export default function App() {
         {/* In-App Instagram Downloader Browser Modal (Native Mobile Only) */}
         {NativeInstagramBrowserModal && (
           <NativeInstagramBrowserModal
+            key={`${showInstagramBrowser}-${browserInitialUrl}`}
             visible={showInstagramBrowser}
             initialUrl={browserInitialUrl}
             onClose={() => setShowInstagramBrowser(false)}
@@ -820,6 +852,7 @@ export default function App() {
         {/* Background Headless Instagram Extractor (Native Mobile Only) */}
         {NativeHeadlessInstagramExtractor && (
           <NativeHeadlessInstagramExtractor
+            key={headlessInstagramUrl || 'idle'}
             targetUrl={headlessInstagramUrl}
             onSuccess={handleHeadlessInstagramSuccess}
             onError={handleHeadlessInstagramError}
@@ -834,7 +867,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.bg,
-    paddingTop: Platform.OS === 'android' ? ((RNStatusBar.currentHeight || 24) + 6) : 48,
   },
   keyboardContainer: {
     flex: 1,
@@ -843,16 +875,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
     paddingBottom: 48,
   },
   clipboardBanner: {
     marginHorizontal: 20,
     marginBottom: 16,
-    backgroundColor: '#121624',
+    backgroundColor: COLORS.cardBg,
     borderWidth: 1,
     borderColor: COLORS.accentBorder,
-    borderRadius: 14,
-    padding: 12,
+    borderRadius: 18,
+    padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -925,7 +960,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255, 94, 58, 0.35)',
+    borderColor: 'rgba(34, 211, 238, 0.35)',
   },
   analyzingCardGradient: {
     flexDirection: 'row',
@@ -937,11 +972,11 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: 'rgba(255, 94, 58, 0.12)',
+    backgroundColor: 'rgba(34, 211, 238, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 94, 58, 0.25)',
+    borderColor: 'rgba(34, 211, 238, 0.25)',
   },
   analyzingTitle: {
     fontSize: 14,
@@ -1011,12 +1046,12 @@ const styles = StyleSheet.create({
   liveDownloadStrip: {
     marginHorizontal: 20,
     marginBottom: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 16,
-    backgroundColor: '#161A29',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 18,
+    backgroundColor: COLORS.cardBgLight,
     borderWidth: 1,
-    borderColor: 'rgba(255, 94, 58, 0.35)',
+    borderColor: 'rgba(34, 211, 238, 0.35)',
     gap: 8,
   },
   liveDlTopRow: {
@@ -1056,11 +1091,11 @@ const styles = StyleSheet.create({
   },
   extractorHeroCard: {
     marginHorizontal: 20,
-    marginBottom: 14,
-    paddingTop: 14,
+    marginBottom: 16,
+    paddingTop: 18,
     paddingBottom: 2,
-    borderRadius: 22,
-    backgroundColor: '#151926',
+    borderRadius: 24,
+    backgroundColor: COLORS.cardBg,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     shadowColor: '#000',
@@ -1074,11 +1109,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    marginBottom: 10,
+    marginBottom: 12,
+    flexWrap: 'wrap',
+    gap: 8,
   },
   extractorCardTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
+    fontSize: 16,
+    lineHeight: 21,
+    fontWeight: '800',
     color: COLORS.textPrimary,
     letterSpacing: -0.2,
   },
@@ -1088,9 +1126,9 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   miniQualityTag: {
-    backgroundColor: 'rgba(255, 94, 58, 0.12)',
+    backgroundColor: 'rgba(34, 211, 238, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 94, 58, 0.25)',
+    borderColor: 'rgba(34, 211, 238, 0.25)',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -1117,27 +1155,30 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.cardBg,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    gap: 10,
+    minHeight: 76,
+    paddingVertical: 14,
+    paddingHorizontal: 10,
+    borderRadius: 18,
+    gap: 8,
   },
   tileIconPill: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+    width: 36,
+    height: 36,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
   capabilityText: {
     color: COLORS.textPrimary,
     fontSize: 13,
-    fontWeight: '700',
+    lineHeight: 18,
+    fontWeight: '800',
   },
   capabilitySub: {
     color: COLORS.textSecondary,
-    fontSize: 11,
-    marginTop: 1,
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 2,
   },
   recentSection: {
     marginBottom: 20,
@@ -1229,8 +1270,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.cardBg,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
-    borderRadius: 14,
-    padding: 12,
+    borderRadius: 18,
+    padding: 14,
     gap: 12,
   },
   showcaseIconWrap: {
@@ -1259,12 +1300,13 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
     marginTop: 4,
     marginBottom: 10,
-    backgroundColor: '#0E131F',
+    backgroundColor: COLORS.cardBg,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.07)',
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 64,
   },
   accountStripLeft: {
     flexDirection: 'row',
@@ -1274,18 +1316,18 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   avatarMiniWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     overflow: 'hidden',
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarMiniWrapPro: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: 'rgba(251, 191, 36, 0.15)',
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.4)',
+    borderColor: 'rgba(251, 191, 36, 0.4)',
   },
   avatarMiniGradient: {
     width: '100%',
@@ -1304,14 +1346,16 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   accountNameText: {
-    fontSize: 13,
+    fontSize: 14,
+    lineHeight: 18,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: COLORS.textPrimary,
     letterSpacing: -0.2,
   },
   accountSubText: {
-    fontSize: 10,
-    color: '#94A3B8',
+    fontSize: 11.5,
+    lineHeight: 15,
+    color: COLORS.textSecondary,
     marginTop: 1,
   },
   accountStripRight: {
@@ -1321,16 +1365,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    backgroundColor: 'rgba(52, 211, 153, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
+    borderColor: 'rgba(52, 211, 153, 0.3)',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
   },
   proTimePillGrace: {
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-    borderColor: 'rgba(245, 158, 11, 0.3)',
+    backgroundColor: 'rgba(251, 191, 36, 0.12)',
+    borderColor: 'rgba(251, 191, 36, 0.3)',
   },
   proTimePillText: {
     fontSize: 11,
@@ -1339,12 +1383,14 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   freeUpgradePill: {
-    backgroundColor: 'rgba(255, 107, 0, 0.12)',
+    backgroundColor: 'rgba(232, 200, 122, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 107, 0, 0.25)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    borderColor: 'rgba(232, 200, 122, 0.25)',
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
   freeUpgradePillText: {
     fontSize: 11,
@@ -1352,3 +1398,12 @@ const styles = StyleSheet.create({
     color: COLORS.accentPrimary,
   },
 });
+
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <AppContent />
+    </SafeAreaProvider>
+  );
+}

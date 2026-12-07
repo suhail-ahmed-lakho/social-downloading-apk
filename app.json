@@ -2,7 +2,7 @@
   "expo": {
     "name": "OmniSaver",
     "slug": "media-downloader",
-    "version": "1.0.21",
+    "version": "1.0.22",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -16,7 +16,7 @@
     "android": {
       "package": "com.omnisaver.downloader",
       "adaptiveIcon": {
-        "backgroundColor": "#FF4757",
+        "backgroundColor": "#0B1220",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -28,29 +28,35 @@
         "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
         "android.permission.WAKE_LOCK",
         "android.permission.RUN_USER_INITIATED_JOBS",
-        "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_MEDIA_VIDEO",
-        "android.permission.READ_MEDIA_AUDIO",
         "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
       ],
       "predictiveBackGestureEnabled": false,
-      "versionCode": 10021
+      "versionCode": 10022
     },
     "plugins": [
       [
         "expo-media-library",
         {
           "photosPermission": "Allow OmniSaver to access your photos to save videos.",
-          "savePhotosPermission": "Allow OmniSaver to save videos to your photo library."
+          "savePhotosPermission": "Allow OmniSaver to save videos to your photo library.",
+          "granularPermissions": [
+            "photo",
+            "video"
+          ],
+          "blockedPermissions": [
+            "android.permission.READ_EXTERNAL_STORAGE",
+            "android.permission.WRITE_EXTERNAL_STORAGE",
+            "android.permission.READ_MEDIA_AUDIO"
+          ]
         }
       ],
       [
         "expo-notifications",
         {
           "icon": "./assets/android-icon-monochrome.png",
-          "color": "#FF5E3A",
+          "color": "#6366F1",
           "defaultChannel": "downloads-complete"
         }
       ],
@@ -65,7 +71,10 @@
           }
         }
       ],
-      "@kesha-antonov/react-native-background-downloader"
+      "@kesha-antonov/react-native-background-downloader",
+      "expo-font",
+      "expo-sharing",
+      "expo-status-bar"
     ],
     "web": {
       "favicon": "./assets/favicon.png"
@@ -74,6 +83,7 @@
       "eas": {
         "projectId": "f749bbeb-ae24-42a4-82f3-309ff57a8f69"
       }
-    }
+    },
+    "backgroundColor": "#070B14"
   }
 }
