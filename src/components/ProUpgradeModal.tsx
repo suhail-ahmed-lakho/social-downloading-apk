@@ -4,7 +4,7 @@ import {
   Text,
   StyleSheet,
   Modal,
-  TouchableOpacity,
+  Pressable,
   ScrollView,
   TextInput,
   Alert,
@@ -14,18 +14,16 @@ import {
   StatusBar,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons, FontAwesome5, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { COLORS } from '../theme/colors';
 import {
   useProStore,
   PRO_PRICING,
-  PAYMENT_CHANNELS,
   getLivePaymentChannels,
   buildPaymentProofWhatsAppUrl,
   activateLicenseKey,
-  ProPlanType,
 } from '../store/useProStore';
 
 interface ProUpgradeModalProps {
@@ -164,9 +162,9 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
       <View style={styles.safeArea}>
         {/* Top App Bar */}
         <View style={styles.topBar}>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
+          <Pressable onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Close">
             <Ionicons name="close" size={22} color={COLORS.textPrimary} />
-          </TouchableOpacity>
+          </Pressable>
           <View style={styles.topTitleCol}>
             <View style={styles.badgeRow}>
               <Text style={styles.topTitle}>OmniSaver</Text>
@@ -186,7 +184,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
 
         {/* Tab Switcher */}
         <View style={styles.tabBar}>
-          <TouchableOpacity
+          <Pressable
             style={[styles.tabBtn, activeTab === 'pricing' && styles.tabBtnActive]}
             onPress={() => {
               Haptics.selectionAsync();
@@ -201,9 +199,9 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
             <Text style={[styles.tabText, activeTab === 'pricing' && styles.tabTextActive]}>
               Plans & Features
             </Text>
-          </TouchableOpacity>
+          </Pressable>
 
-          <TouchableOpacity
+          <Pressable
             style={[styles.tabBtn, activeTab === 'activate' && styles.tabBtnActive]}
             onPress={() => {
               Haptics.selectionAsync();
@@ -218,9 +216,9 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
             <Text style={[styles.tabText, activeTab === 'activate' && styles.tabTextActive]}>
               Activate License
             </Text>
-          </TouchableOpacity>
+          </Pressable>
 
-          <TouchableOpacity
+          <Pressable
             style={[styles.tabBtn, activeTab === 'payment' && styles.tabBtnActive]}
             onPress={() => {
               Haptics.selectionAsync();
@@ -235,7 +233,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
             <Text style={[styles.tabText, activeTab === 'payment' && styles.tabTextActive]}>
               Local Payment
             </Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
 
         <ScrollView
@@ -287,10 +285,10 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
               </View>
 
               {/* Pricing Cards (Single Monthly Package) */}
-              <Text style={styles.sectionHeader}>VIP PRO MEMBERSHIP PLAN</Text>
+              <Text style={styles.sectionHeader}>OMNISAVER PRO</Text>
 
               {/* Monthly Plan - Single Package */}
-              <TouchableOpacity
+              <Pressable
                 style={[
                   styles.planCard,
                   styles.planCardSelected,
@@ -300,10 +298,9 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                   Haptics.selectionAsync();
                   setSelectedPlan('monthly');
                 }}
-                activeOpacity={0.9}
               >
                 <View style={styles.popularBadge}>
-                  <Text style={styles.popularBadgeText}>OFFICIAL VIP PASS • 30 DAYS</Text>
+                  <Text style={styles.popularBadgeText}>MOST POPULAR • 30 DAYS</Text>
                 </View>
                 <View style={styles.planRadioCol}>
                   <View style={[styles.radioCircle, styles.radioCircleSelected]}>
@@ -320,17 +317,16 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                   <Text style={styles.planPrice}>Rs. 150</Text>
                   <Text style={styles.planPeriod}>/ 30 days</Text>
                 </View>
-              </TouchableOpacity>
+              </Pressable>
 
               {/* Bottom Next Step Call to Action */}
               <View style={styles.actionSection}>
-                <TouchableOpacity
+                <Pressable
                   style={styles.ctaBtn}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     setActiveTab('payment');
                   }}
-                  activeOpacity={0.88}
                 >
                   <LinearGradient
                     colors={COLORS.gradientPrimary}
@@ -343,9 +339,9 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                       Pay via EasyPaisa / Bank ({PRO_PRICING[selectedPlan].price})
                     </Text>
                   </LinearGradient>
-                </TouchableOpacity>
+                </Pressable>
 
-                <TouchableOpacity
+                <Pressable
                   style={styles.secondaryTextBtn}
                   onPress={() => {
                     Haptics.selectionAsync();
@@ -353,7 +349,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                   }}
                 >
                   <Text style={styles.secondaryText}>Already have a License Key? Enter Key ›</Text>
-                </TouchableOpacity>
+                </Pressable>
               </View>
             </View>
           )}
@@ -372,10 +368,9 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                 </Text>
                 <View style={styles.deviceCodeRow}>
                   <Text style={styles.deviceCodeText}>{pro.deviceId}</Text>
-                  <TouchableOpacity
+                  <Pressable
                     style={styles.deviceCopyBtn}
                     onPress={() => handleCopy(pro.deviceId, 'deviceId')}
-                    activeOpacity={0.7}
                   >
                     <Ionicons
                       name={copiedField === 'deviceId' ? 'checkmark' : 'copy-outline'}
@@ -385,7 +380,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                     <Text style={styles.deviceCopyText}>
                       {copiedField === 'deviceId' ? 'Copied' : 'Copy ID'}
                     </Text>
-                  </TouchableOpacity>
+                  </Pressable>
                 </View>
               </View>
 
@@ -406,20 +401,18 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                   <View style={styles.devKeyBox}>
                     <Ionicons name="construct-outline" size={13} color="#F59E0B" />
                     <Text style={styles.devKeyLabel}>DEV TEST KEY:</Text>
-                    <TouchableOpacity
+                    <Pressable
                       onPress={() => setLicenseKeyInput('OMNI-TEST-2026')}
-                      activeOpacity={0.7}
                     >
                       <Text style={styles.devKeyValue}>OMNI-TEST-2026 (Tap to Fill)</Text>
-                    </TouchableOpacity>
+                    </Pressable>
                   </View>
                 )}
 
-                <TouchableOpacity
+                <Pressable
                   style={[styles.ctaBtn, { marginTop: 16 }]}
                   onPress={handleActivateKey}
                   disabled={isActivating}
-                  activeOpacity={0.88}
                 >
                   <LinearGradient
                     colors={COLORS.gradientPrimary}
@@ -436,7 +429,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                       {isActivating ? 'Verifying Key...' : 'Verify & Activate PRO'}
                     </Text>
                   </LinearGradient>
-                </TouchableOpacity>
+                </Pressable>
               </View>
 
               {/* Status info */}
@@ -452,7 +445,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                         : 'Never'}
                     </Text>
                   </View>
-                  <TouchableOpacity
+                  <Pressable
                     style={styles.deactivateBtn}
                     onPress={() => {
                       Alert.alert('Deactivate License', 'Are you sure you want to log out of PRO?', [
@@ -462,7 +455,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                     }}
                   >
                     <Text style={styles.deactivateText}>Log Out</Text>
-                  </TouchableOpacity>
+                  </Pressable>
                 </View>
               )}
             </View>
@@ -482,13 +475,12 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                     <Text style={styles.selectedPlanSubtitle}>Total Payable: {PRO_PRICING[selectedPlan].price}</Text>
                   </View>
                 </View>
-                <TouchableOpacity
+                <Pressable
                   onPress={() => setActiveTab('pricing')}
                   style={styles.changePlanBtn}
-                  activeOpacity={0.7}
                 >
                   <Text style={styles.changePlanBtnText}>Change Plan ›</Text>
-                </TouchableOpacity>
+                </Pressable>
               </View>
 
               <Text style={styles.sectionHeader}>1. SELECT LOCAL PAYMENT METHOD</Text>
@@ -497,14 +489,13 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
               {getLivePaymentChannels().map((ch) => {
                 const isSelected = selectedChannel === ch.id;
                 return (
-                  <TouchableOpacity
+                  <Pressable
                     key={ch.id}
                     style={[styles.channelCard, isSelected && styles.channelCardSelected]}
                     onPress={() => {
                       Haptics.selectionAsync();
                       setSelectedChannel(ch.id);
                     }}
-                    activeOpacity={0.88}
                   >
                     <View style={styles.channelHeader}>
                       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -533,10 +524,9 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                         <Text style={styles.accountTitleValue}>Title: {ch.accountTitle}</Text>
                       </View>
 
-                      <TouchableOpacity
+                      <Pressable
                         style={styles.copyPill}
                         onPress={() => handleCopy(ch.accountNumber, ch.id)}
-                        activeOpacity={0.7}
                       >
                         <Ionicons
                           name={copiedField === ch.id ? 'checkmark' : 'copy-outline'}
@@ -546,9 +536,9 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                         <Text style={styles.copyPillText}>
                           {copiedField === ch.id ? 'Copied' : 'Copy'}
                         </Text>
-                      </TouchableOpacity>
+                      </Pressable>
                     </View>
-                  </TouchableOpacity>
+                  </Pressable>
                 );
               })}
 
@@ -578,10 +568,9 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                   </Text>
                 </View>
 
-                <TouchableOpacity
+                <Pressable
                   style={[styles.ctaBtn, { marginTop: 16 }]}
                   onPress={handleInstantTidActivation}
-                  activeOpacity={0.88}
                 >
                   <LinearGradient
                     colors={COLORS.gradientPrimary}
@@ -598,17 +587,16 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                       {isActivating ? 'Verifying Transaction...' : 'Verify & Activate PRO Instantly'}
                     </Text>
                   </LinearGradient>
-                </TouchableOpacity>
+                </Pressable>
 
-                <TouchableOpacity
+                <Pressable
                   style={{ marginTop: 14, alignItems: 'center' }}
                   onPress={handleOpenWhatsAppSupport}
-                  activeOpacity={0.7}
                 >
                   <Text style={{ color: '#25D366', fontSize: 13, fontWeight: '600' }}>
                     Need help with payment? Chat with WhatsApp Support ›
                   </Text>
-                </TouchableOpacity>
+                </Pressable>
               </View>
             </View>
           )}
@@ -635,8 +623,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.cardBg,
   },
   closeBtn: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
@@ -681,6 +669,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   tabBtn: {
+    minHeight: 44,
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -707,6 +696,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
     padding: 20,
     paddingBottom: Platform.OS === 'ios' ? 76 : 64,
   },
@@ -738,6 +730,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   changePlanBtn: {
+    minHeight: 44,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
@@ -971,6 +964,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   secondaryTextBtn: {
+    minHeight: 44,
     alignItems: 'center',
     paddingVertical: 6,
   },
@@ -1020,6 +1014,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
   },
   deviceCopyBtn: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.cardBgLight,
@@ -1099,6 +1094,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   deactivateBtn: {
+    minHeight: 44,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 6,
@@ -1170,6 +1166,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   copyPill: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.cardBgLight,

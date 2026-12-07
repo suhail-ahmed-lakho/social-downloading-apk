@@ -1,9 +1,9 @@
 import React from 'react';
-import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Platform, StyleSheet, Text, Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { COLORS } from '../theme/colors';
+import { COLORS, RADIUS, SPACING } from '../theme/colors';
 
 export type AppTab = 'download' | 'queue' | 'history' | 'alerts';
 
@@ -26,9 +26,10 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
   unreadAlertsCount,
   notificationsDenied,
 }) => {
+  const insets = useSafeAreaInsets();
   const queueBadgeCount = activeDownloadsCount + pausedDownloadsCount;
 
-  const tabs: Array<{
+  const tabs: {
     key: AppTab;
     label: string;
     icon: keyof typeof Ionicons.glyphMap;
@@ -36,7 +37,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
     badgeCount?: number;
     badgeTone?: 'accent' | 'warning' | 'neutral';
     dotWarning?: boolean;
-  }> = [
+  }[] = [
     {
       key: 'download',
       label: 'Home',
@@ -78,19 +79,21 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
   };
 
   return (
-    <View style={styles.dockWrapper} testID="bottom-nav-bar">
+    <View
+      style={[styles.dockWrapper, { paddingBottom: Math.max(insets.bottom, Platform.OS === 'ios' ? 18 : 10) }]}
+      testID="bottom-nav-bar"
+    >
       <View style={styles.dockInner}>
         {tabs.map((tab) => {
           const isActive = activeTab === tab.key;
           return (
-            <TouchableOpacity
+            <Pressable
               key={tab.key}
               testID={`nav-tab-${tab.key}`}
               accessibilityRole="tab"
               accessibilityLabel={tab.label}
               accessibilityState={{ selected: isActive }}
               onPress={() => void handlePress(tab.key)}
-              activeOpacity={0.8}
               style={[styles.tabButton, isActive && styles.tabButtonActive]}
             >
               <View style={styles.iconContainer}>
@@ -124,7 +127,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
               <Text style={[styles.tabLabel, isActive && styles.tabLabelActive]} numberOfLines={1}>
                 {tab.label}
               </Text>
-            </TouchableOpacity>
+            </Pressable>
           );
         })}
       </View>
@@ -134,12 +137,11 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
 
 const styles = StyleSheet.create({
   dockWrapper: {
-    backgroundColor: '#0C0F17',
+    backgroundColor: COLORS.surface,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
-    paddingTop: 10,
-    paddingBottom: Platform.OS === 'ios' ? 24 : 12,
-    paddingHorizontal: 10,
+    borderTopColor: COLORS.cardBorder,
+    paddingTop: SPACING.sm,
+    paddingHorizontal: SPACING.sm,
   },
   dockInner: {
     flexDirection: 'row',
@@ -148,42 +150,45 @@ const styles = StyleSheet.create({
     maxWidth: 520,
     width: '100%',
     alignSelf: 'center',
-    gap: 4,
+    gap: SPACING.xs,
   },
   tabButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 2,
+    minHeight: 56,
+    paddingVertical: SPACING.xs,
+    borderRadius: RADIUS.lg,
   },
   tabButtonActive: {},
   iconContainer: {
     position: 'relative',
-    width: 54,
-    height: 30,
-    marginBottom: 4,
+    width: 58,
+    height: 32,
+    marginBottom: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconBox: {
-    width: 54,
-    height: 30,
-    borderRadius: 15,
+    width: 58,
+    height: 32,
+    borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconBoxActive: {
-    backgroundColor: 'rgba(255, 94, 58, 0.16)',
+    backgroundColor: COLORS.accentSoft,
   },
   tabLabel: {
-    color: '#64748B',
-    fontSize: 11,
-    fontWeight: '500',
+    color: COLORS.textMuted,
+    fontSize: 12,
+    lineHeight: 15,
+    fontWeight: '600',
     letterSpacing: 0.2,
   },
   tabLabelActive: {
     color: COLORS.accentPrimary,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   badge: {
     position: 'absolute',
@@ -196,7 +201,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: '#0C0F17',
+    borderColor: COLORS.surface,
   },
   badgeAccent: {
     backgroundColor: COLORS.accentPrimary,
@@ -221,7 +226,7 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
     backgroundColor: '#F59E0B',
     borderWidth: 1.5,
-    borderColor: '#0C0F17',
+    borderColor: COLORS.surface,
   },
 });
 

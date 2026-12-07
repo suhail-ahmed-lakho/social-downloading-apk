@@ -1,8 +1,8 @@
 import React from 'react';
-import { View, Text, StyleSheet, StyleProp, ViewStyle, TouchableOpacity, Linking } from 'react-native';
+import { View, Text, StyleSheet, StyleProp, ViewStyle, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { COLORS, RADIUS, SPACING } from '../theme/colors';
 import { useProStore } from '../store/useProStore';
 import { getCachedRemoteConfig } from '../services/api/backendClient';
 
@@ -12,11 +12,15 @@ interface AdBannerSlotProps {
   onPress?: () => void;
 }
 
+/**
+ * Premium Pro upsell card. Deliberately calm and product-like: one gold
+ * crown mark, clear benefit copy, and a single quiet call to action.
+ * No flashing badges or "VIP PASS" style labels.
+ */
 export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({ placement, style, onPress }) => {
   const pro = useProStore();
 
-  // 100% Ad-Free experience for PRO subscribers or if remotely disabled
-  if (pro.isPro) {
+  if (!pro.initialized || pro.isPro) {
     return null;
   }
 
@@ -26,89 +30,114 @@ export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({ placement, style, on
   }
 
   return (
-    <TouchableOpacity
-      style={[styles.container, style]}
+    <Pressable
+      style={({ pressed }) => [styles.container, pressed && styles.containerPressed, style]}
       testID={`ad-slot-${placement}`}
       onPress={onPress}
-      activeOpacity={onPress ? 0.88 : 1}
+      accessibilityRole="button"
+      accessibilityLabel="OmniSaver Pro. Ad-free downloads, faster queue and private captures. View plans"
     >
       <LinearGradient
-        colors={['#171B28', '#101420']}
+        colors={['#1B1E2E', '#12141F']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={styles.cardGradient}
+        style={styles.card}
       >
-        <View style={styles.contentRow}>
-          <View style={styles.badgeBox}>
-            <Text style={styles.badgeText}>VIP PASS</Text>
-          </View>
+        <View style={styles.iconWrap}>
+          <LinearGradient
+            colors={['#F6C453', '#D97706']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.iconGradient}
+          >
+            <MaterialCommunityIcons name="crown" size={20} color="#1A1206" />
+          </LinearGradient>
+        </View>
 
-          <View style={styles.copyCol}>
-            <Text style={styles.titleText}>Unlock OmniSaver VIP</Text>
-            <Text style={styles.subText}>Enjoy 100% ad-free 4K downloads, studio MP3s & turbo speeds.</Text>
-          </View>
+        <View style={styles.copyCol}>
+          <Text style={styles.titleText} numberOfLines={1}>
+            OmniSaver <Text style={styles.titleAccent}>Pro</Text>
+          </Text>
+          <Text style={styles.subText} numberOfLines={2}>
+            Ad-free, faster queue & private captures
+          </Text>
+        </View>
 
-          <View style={styles.iconCircle}>
-            <Ionicons name="flash-outline" size={14} color={COLORS.accentPrimary} />
-          </View>
+        <View style={styles.ctaPill}>
+          <Text style={styles.ctaText}>Upgrade</Text>
+          <Ionicons name="chevron-forward" size={14} color="#FFD9A8" />
         </View>
       </LinearGradient>
-    </TouchableOpacity>
+    </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    marginVertical: 10,
-    width: '100%',
+    marginVertical: SPACING.sm,
+    marginHorizontal: SPACING.xl,
+    borderRadius: RADIUS.xl,
   },
-  cardGradient: {
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+  containerPressed: {
+    opacity: 0.88,
   },
-  contentRow: {
+  card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-  },
-  badgeBox: {
-    backgroundColor: 'rgba(255, 94, 58, 0.15)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
+    gap: SPACING.md,
+    borderRadius: RADIUS.xl,
     borderWidth: 1,
-    borderColor: 'rgba(255, 94, 58, 0.35)',
+    borderColor: 'rgba(246, 196, 83, 0.22)',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md,
+    minHeight: 72,
   },
-  badgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: COLORS.accentPrimary,
-    letterSpacing: 0.5,
-  },
-  copyCol: {
-    flex: 1,
-  },
-  titleText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginBottom: 2,
-  },
-  subText: {
-    fontSize: 10,
-    color: COLORS.textMuted,
-    lineHeight: 14,
-  },
-  iconCircle: {
-    width: 28,
-    height: 28,
+  iconWrap: {
+    width: 44,
+    height: 44,
     borderRadius: 14,
-    backgroundColor: 'rgba(255, 94, 58, 0.12)',
+    overflow: 'hidden',
+  },
+  iconGradient: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  copyCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  titleText: {
+    fontSize: 15,
+    lineHeight: 19,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+    color: COLORS.textPrimary,
+  },
+  titleAccent: {
+    color: '#F6C453',
+  },
+  subText: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '500',
+    color: COLORS.textSecondary,
+  },
+  ctaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    minHeight: 36,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.pill,
+    backgroundColor: 'rgba(246, 196, 83, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(246, 196, 83, 0.30)',
+  },
+  ctaText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#FFD9A8',
+  },
 });
-

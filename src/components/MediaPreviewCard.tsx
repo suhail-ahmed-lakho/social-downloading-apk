@@ -1,16 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   Image,
-  TouchableOpacity,
+  Pressable,
   Alert,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, FontAwesome5, Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { COLORS } from '../theme/colors';
+import { COLORS, RADIUS, SHADOWS, SPACING, TOUCH_TARGET } from '../theme/colors';
 import { MediaMetadata, QualityOption } from '../types';
 import { useProStore } from '../store/useProStore';
 import { requestRewardedUnlock } from '../services/ads/adManager';
@@ -33,8 +33,14 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
   onOpenProUpgrade,
 }) => {
   const pro = useProStore();
-  const videoOptions = (media.qualityOptions || []).filter((o) => o.type === 'video');
-  const audioOptions = (media.qualityOptions || []).filter((o) => o.type === 'audio');
+  const videoOptions = useMemo(
+    () => (media.qualityOptions || []).filter((o) => o.type === 'video'),
+    [media.qualityOptions]
+  );
+  const audioOptions = useMemo(
+    () => (media.qualityOptions || []).filter((o) => o.type === 'audio'),
+    [media.qualityOptions]
+  );
 
   const preferredTab: 'video' | 'audio' =
     defaultFormatTab === 'audio' && audioOptions.length > 0
@@ -53,26 +59,6 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
         type: 'video',
       }
   );
-
-  useEffect(() => {
-    if (media.qualityOptions && media.qualityOptions.length > 0) {
-      const targetTab =
-        defaultFormatTab === 'audio' && audioOptions.length > 0
-          ? 'audio'
-          : videoOptions.length > 0
-            ? 'video'
-            : 'audio';
-      setActiveFormatTab(targetTab);
-      if (targetTab === 'audio' && audioOptions.length > 0) {
-        setSelectedOption(audioOptions[0]);
-      } else {
-        const defaultOpt =
-          media.qualityOptions.find((o) => o.type === 'video') ||
-          media.qualityOptions[0];
-        setSelectedOption(defaultOpt);
-      }
-    }
-  }, [media.id, media.originalUrl, media.qualityOptions, defaultFormatTab]);
 
   const getPlatformMeta = () => {
     switch (media.platform) {
@@ -313,19 +299,21 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
         {/* Format Category Switcher (Video vs Audio / Song) */}
         {videoOptions.length > 0 && audioOptions.length > 0 && (
           <View style={styles.formatSwitchContainer}>
-            <TouchableOpacity
+            <Pressable
               style={[
                 styles.formatTabBtn,
                 activeFormatTab === 'video' && styles.formatTabBtnActive,
               ]}
+              accessibilityRole="tab"
+              accessibilityLabel={`HD video formats (${videoOptions.length})`}
+              accessibilityState={{ selected: activeFormatTab === 'video' }}
               onPress={async () => {
                 try {
                   await Haptics.selectionAsync();
-                } catch (_) {}
+                } catch {}
                 setActiveFormatTab('video');
                 if (videoOptions.length > 0) setSelectedOption(videoOptions[0]);
               }}
-              activeOpacity={0.8}
             >
               <Ionicons
                 name="videocam"
@@ -340,21 +328,23 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
               >
                 HD Video ({videoOptions.length})
               </Text>
-            </TouchableOpacity>
+            </Pressable>
 
-            <TouchableOpacity
+            <Pressable
               style={[
                 styles.formatTabBtn,
                 activeFormatTab === 'audio' && styles.formatTabBtnActive,
               ]}
+              accessibilityRole="tab"
+              accessibilityLabel={`Song and audio formats (${audioOptions.length})`}
+              accessibilityState={{ selected: activeFormatTab === 'audio' }}
               onPress={async () => {
                 try {
                   await Haptics.selectionAsync();
-                } catch (_) {}
+                } catch {}
                 setActiveFormatTab('audio');
                 if (audioOptions.length > 0) setSelectedOption(audioOptions[0]);
               }}
-              activeOpacity={0.8}
             >
               <Ionicons
                 name="musical-notes"
@@ -369,7 +359,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
               >
                 Songs / Audio ({audioOptions.length})
               </Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
         )}
 
@@ -400,20 +390,22 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
                 const fileExt = (opt.fileExtension || (opt.type === 'audio' ? '.mp3' : '.mp4')).toUpperCase();
 
                 return (
-                  <TouchableOpacity
-                    key={idx}
+                  <Pressable
+                    key={`${opt.url}-${idx}`}
                     style={[
                       styles.qualityCard,
                       isSelected && styles.qualityCardActive,
                       isSelected && { borderColor: badgeMeta.borderColor },
                     ]}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`${opt.label}. ${badgeMeta.desc}`}
+                    accessibilityState={{ selected: isSelected }}
                     onPress={async () => {
                       try {
                         await Haptics.selectionAsync();
-                      } catch (_) {}
+                      } catch {}
                       setSelectedOption(opt);
                     }}
-                    activeOpacity={0.75}
                   >
                     {/* Left: Resolution Badge */}
                     <View
@@ -471,7 +463,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
                         )}
                       </View>
                     </View>
-                  </TouchableOpacity>
+                  </Pressable>
                 );
               })}
             </View>
@@ -479,13 +471,15 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
         )}
 
         {/* Primary Download Trigger Button */}
-        <TouchableOpacity
+        <Pressable
           testID="start-download-btn"
+          accessibilityRole="button"
+          accessibilityLabel={`Download selected ${selectedOption.label}`}
           style={styles.downloadTouchWrapper}
           onPress={async () => {
             try {
               await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            } catch (_) {}
+            } catch {}
 
             const selectedBadge = getQualityBadgeMeta(selectedOption);
             const isVipStream =
@@ -520,7 +514,6 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
 
             onDownload(selectedOption);
           }}
-          activeOpacity={0.85}
         >
           <LinearGradient
             colors={COLORS.gradientPrimary}
@@ -575,20 +568,21 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
               </Text>
             </View>
           </LinearGradient>
-        </TouchableOpacity>
+        </Pressable>
 
         {activeQueueCount > 0 && onOpenDownloads && (
-          <TouchableOpacity
+          <Pressable
             testID="preview-view-downloads-btn"
+            accessibilityRole="button"
+            accessibilityLabel={`View ${activeQueueCount} active downloads`}
             style={styles.newBtn}
             onPress={onOpenDownloads}
-            activeOpacity={0.8}
           >
             <Ionicons name="cloud-download-outline" size={15} color={COLORS.accentPrimary} />
             <Text style={styles.newBtnText}>
               View Active Downloads ({activeQueueCount})
             </Text>
-          </TouchableOpacity>
+          </Pressable>
         )}
       </View>
     </View>
@@ -598,16 +592,18 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: COLORS.cardBg,
-    borderRadius: 20,
+    borderRadius: RADIUS.xl,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
     overflow: 'hidden',
-    marginHorizontal: 22,
-    marginBottom: 24,
+    marginHorizontal: SPACING.xl,
+    marginBottom: SPACING.xxl,
+    ...SHADOWS.card,
   },
   thumbnailContainer: {
     width: '100%',
-    height: 210,
+    aspectRatio: 16 / 9,
+    maxHeight: 280,
     backgroundColor: COLORS.cardBgLight,
     position: 'relative',
   },
@@ -656,14 +652,15 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   infoContainer: {
-    padding: 18,
+    padding: SPACING.xl,
   },
   title: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '800',
     color: COLORS.textPrimary,
-    lineHeight: 22,
-    marginBottom: 12,
+    lineHeight: 23,
+    marginBottom: SPACING.md,
+    letterSpacing: -0.2,
   },
   authorRow: {
     flexDirection: 'row',
@@ -672,14 +669,14 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   authorAvatar: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
   },
   authorAvatarFallback: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: COLORS.cardBgLight,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
@@ -692,17 +689,18 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   authorName: {
-    fontSize: 13,
+    fontSize: 13.5,
+    lineHeight: 18,
     color: COLORS.textSecondary,
-    fontWeight: '500',
+    fontWeight: '600',
     flex: 1,
   },
   formatSwitchContainer: {
     flexDirection: 'row',
     backgroundColor: COLORS.cardBgLight,
-    borderRadius: 14,
+    borderRadius: RADIUS.lg,
     padding: 4,
-    marginBottom: 18,
+    marginBottom: SPACING.lg,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
   },
@@ -711,24 +709,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 9,
-    borderRadius: 11,
+    minHeight: TOUCH_TARGET,
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.sm,
+    borderRadius: RADIUS.md,
     gap: 7,
   },
   formatTabBtnActive: {
     backgroundColor: COLORS.accentPrimary,
   },
   formatTabBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 12.5,
+    lineHeight: 16,
+    fontWeight: '700',
     color: COLORS.textSecondary,
+    textAlign: 'center',
   },
   formatTabBtnTextActive: {
     color: '#FFFFFF',
     fontWeight: '700',
   },
   optionsSection: {
-    marginBottom: 20,
+    marginBottom: SPACING.xl,
   },
   optionsHeaderRow: {
     flexDirection: 'row',
@@ -742,9 +744,10 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   sectionLabel: {
-    fontSize: 12,
+    fontSize: 12.5,
+    lineHeight: 16,
     color: COLORS.textSecondary,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: 0.3,
   },
   multiQualityBadge: {
@@ -765,15 +768,16 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   qualityCardsContainer: {
-    gap: 8,
+    gap: SPACING.sm,
   },
   qualityCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.cardBgLight,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 14,
+    minHeight: 64,
+    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.lg,
     borderWidth: 1.5,
     borderColor: COLORS.cardBorder,
   },
@@ -793,7 +797,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 8,
     borderWidth: 1,
-    minWidth: 58,
+    minWidth: 62,
     justifyContent: 'center',
   },
   resBadgeText: {
@@ -808,8 +812,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   qualityCardTitle: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: '700',
     color: COLORS.textSecondary,
     marginBottom: 2,
   },
@@ -818,8 +823,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   qualityCardDesc: {
-    fontSize: 11,
-    color: COLORS.textMuted,
+    fontSize: 12,
+    lineHeight: 16,
+    color: COLORS.textSecondary,
     fontWeight: '400',
   },
   qualityCardRight: {
@@ -859,9 +865,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   radioCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderColor: COLORS.cardBorderLight,
     alignItems: 'center',
@@ -938,8 +944,9 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   progressBytes: {
-    fontSize: 11,
-    color: COLORS.textMuted,
+    fontSize: 12,
+    lineHeight: 16,
+    color: COLORS.textSecondary,
     textAlign: 'right',
   },
   successBox: {
@@ -976,8 +983,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: COLORS.success,
-    paddingVertical: 10,
-    borderRadius: 10,
+    minHeight: TOUCH_TARGET,
+    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.md,
     gap: 7,
   },
   shareBtnText: {
@@ -991,8 +1000,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: COLORS.cardBgLight,
-    paddingVertical: 10,
-    borderRadius: 10,
+    minHeight: TOUCH_TARGET,
+    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.md,
     gap: 7,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
@@ -1003,12 +1014,14 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   downloadTouchWrapper: {
-    borderRadius: 14,
+    borderRadius: RADIUS.lg,
     overflow: 'hidden',
   },
   downloadBtnGradient: {
-    borderRadius: 14,
-    paddingVertical: 14,
+    minHeight: 54,
+    borderRadius: RADIUS.lg,
+    paddingVertical: SPACING.lg,
+    paddingHorizontal: SPACING.lg,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: COLORS.accentPrimary,

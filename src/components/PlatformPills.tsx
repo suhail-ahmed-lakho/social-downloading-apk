@@ -1,8 +1,8 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { COLORS } from '../theme/colors';
+import { COLORS, RADIUS, SPACING, TOUCH_TARGET } from '../theme/colors';
 import { PlatformType } from '../types';
 
 interface PlatformPillsProps {
@@ -68,7 +68,7 @@ export const PlatformPills: React.FC<PlatformPillsProps> = ({
   const handleSelect = async (id: PlatformType | 'all') => {
     try {
       await Haptics.selectionAsync();
-    } catch (_) {}
+    } catch {}
     onSelect(id);
   };
 
@@ -84,14 +84,16 @@ export const PlatformPills: React.FC<PlatformPillsProps> = ({
           const iconColor = isSelected ? p.accentColor : COLORS.textMuted;
 
           return (
-            <TouchableOpacity
+            <Pressable
               key={p.id}
               style={[
                 styles.pill,
                 isSelected && styles.pillSelected,
               ]}
               onPress={() => handleSelect(p.id)}
-              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`${p.label} platform`}
+              accessibilityState={{ selected: isSelected }}
             >
               <View style={styles.pillIcon}>
                 {p.isIonicons ? (
@@ -123,7 +125,7 @@ export const PlatformPills: React.FC<PlatformPillsProps> = ({
                   {p.badge}
                 </Text>
               </View>
-            </TouchableOpacity>
+            </Pressable>
           );
         })}
       </ScrollView>
@@ -133,20 +135,21 @@ export const PlatformPills: React.FC<PlatformPillsProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: 16,
+    marginBottom: SPACING.lg,
   },
   scrollRow: {
     flexDirection: 'row',
-    gap: 8,
-    paddingLeft: 20,
-    paddingRight: 32,
+    gap: SPACING.sm,
+    paddingLeft: SPACING.xl,
+    paddingRight: SPACING.xxl,
   },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 14,
+    minHeight: TOUCH_TARGET,
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.pill,
     backgroundColor: COLORS.cardBg,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
@@ -165,24 +168,25 @@ const styles = StyleSheet.create({
     marginRight: 1,
   },
   pillText: {
-    fontSize: 12,
-    color: COLORS.textMuted,
-    fontWeight: '500',
+    fontSize: 13,
+    lineHeight: 17,
+    color: COLORS.textSecondary,
+    fontWeight: '600',
   },
   pillTextSelected: {
     color: COLORS.textPrimary,
     fontWeight: '700',
   },
   badge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
   },
   badgeDefault: {
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
   },
   badgeText: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.2,
   },

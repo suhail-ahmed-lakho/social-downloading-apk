@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { View, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
 import { extractInstagramShortcode, cleanInstagramMediaUrl } from '../services/api/extractor';
 
@@ -17,41 +17,33 @@ export const HeadlessInstagramExtractor: React.FC<HeadlessInstagramExtractorProp
   timeoutMs = 8000,
 }) => {
   const webViewRef = useRef<any>(null);
-  const [activeUrl, setActiveUrl] = useState<string | null>(null);
-  const [hasResolved, setHasResolved] = useState(false);
-  const [fallbackAttempted, setFallbackAttempted] = useState(false);
+  const shortcode = targetUrl ? extractInstagramShortcode(targetUrl) : null;
+  const initialUrl = targetUrl
+    ? shortcode
+      ? `https://www.instagram.com/reel/${shortcode}/`
+      : targetUrl
+    : null;
+  const [activeUrl, setActiveUrl] = useState<string | null>(initialUrl);
+  const resolvedRef = useRef(false);
+  const errorRef = useRef(onError);
+  useEffect(() => {
+    errorRef.current = onError;
+  }, [onError]);
 
   useEffect(() => {
-    if (!targetUrl) {
-      setActiveUrl(null);
-      setHasResolved(false);
-      setFallbackAttempted(false);
-      return;
-    }
+    if (!targetUrl) return;
 
-    setHasResolved(false);
-    setFallbackAttempted(false);
-
-    const shortcode = extractInstagramShortcode(targetUrl);
-    // Start with canonical post/reel URL with desktop UA for full media hydration
-    if (shortcode) {
-      setActiveUrl(`https://www.instagram.com/reel/${shortcode}/`);
-    } else {
-      setActiveUrl(targetUrl);
-    }
-
-    // Fallback to embed URL if full page doesn't resolve in 3.5 seconds
     const fallbackTimer = setTimeout(() => {
-      if (!hasResolved && shortcode) {
-        setFallbackAttempted(true);
+      if (!resolvedRef.current && shortcode) {
         setActiveUrl(`https://www.instagram.com/reel/${shortcode}/embed/`);
       }
     }, 3500);
 
-    // Total timeout safety timer
     const totalTimer = setTimeout(() => {
-      if (!hasResolved) {
-        onError('Instagram video could not be resolved automatically (it may be age-restricted or private).');
+      if (!resolvedRef.current) {
+        errorRef.current(
+          'Instagram did not return this video automatically.'
+        );
       }
     }, timeoutMs);
 
@@ -59,7 +51,7 @@ export const HeadlessInstagramExtractor: React.FC<HeadlessInstagramExtractorProp
       clearTimeout(fallbackTimer);
       clearTimeout(totalTimer);
     };
-  }, [targetUrl]);
+  }, [shortcode, targetUrl, timeoutMs]);
 
   const injectedBeforeContent = `
     (function() {
@@ -263,20 +255,14 @@ export const HeadlessInstagramExtractor: React.FC<HeadlessInstagramExtractorProp
           } catch(e) {}
         }
 
-        // 6. Auto-click play buttons
-        var clickables = document.querySelectorAll('[aria-label="Play"], [aria-label="play"], button[type="button"], .EmbeddedMedia, [role="button"]');
+        // 6. Auto-click only explicit play controls.
+        var clickables = document.querySelectorAll('[aria-label="Play"], [aria-label="play"]');
         for (var j = 0; j < clickables.length; j++) {
           try { clickables[j].click(); } catch(e) {}
         }
-
-        // 7. Dismiss login overlays
-        var dialogs = document.querySelectorAll('div[role="dialog"]');
-        for (var k = 0; k < dialogs.length; k++) {
-          try { dialogs[k].remove(); } catch(e) {}
-        }
       }
 
-      setInterval(scan, 350);
+      setInterval(scan, 800);
       scan();
       document.addEventListener('loadeddata', scan, true);
       document.addEventListener('play', scan, true);
@@ -290,7 +276,7 @@ export const HeadlessInstagramExtractor: React.FC<HeadlessInstagramExtractorProp
       if (data.type === 'VIDEO_FOUND' && data.videoUrl) {
         const cleaned = cleanInstagramMediaUrl(data.videoUrl);
         if (cleaned && cleaned.startsWith('http')) {
-          setHasResolved(true);
+          resolvedRef.current = true;
           onSuccess(cleaned, data.title, data.poster);
         }
       }

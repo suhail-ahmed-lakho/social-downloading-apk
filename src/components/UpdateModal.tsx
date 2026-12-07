@@ -4,7 +4,7 @@ import {
   Text,
   StyleSheet,
   Modal,
-  TouchableOpacity,
+  Pressable,
   ScrollView,
   Linking,
   Alert,
@@ -74,7 +74,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           {/* Identity Tag */}
           <View style={styles.identityBadge}>
             <Ionicons name="shield-checkmark" size={13} color={COLORS.accentPrimary} />
-            <Text style={styles.identityText}>Official Release • by Lakho's team</Text>
+            <Text style={styles.identityText}>Official Release • by Lakho&apos;s team</Text>
           </View>
 
           <Text style={styles.title}>New Update Available!</Text>
@@ -108,7 +108,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           {/* Changelog Section */}
           <View style={styles.changelogHeader}>
             <Feather name="list" size={14} color={COLORS.accentPrimary} />
-            <Text style={styles.changelogTitle}>What's New in This Version</Text>
+            <Text style={styles.changelogTitle}>What&apos;s New in This Version</Text>
           </View>
 
           <ScrollView style={styles.changelogScroll} showsVerticalScrollIndicator={false}>
@@ -129,25 +129,23 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
 
           {/* Action Buttons */}
           <View style={styles.actionColumn}>
-            <TouchableOpacity
+            <Pressable
               style={styles.downloadBtn}
               onPress={handleUpdatePress}
-              activeOpacity={0.85}
             >
               <Ionicons name="cloud-download-outline" size={18} color="#FFFFFF" />
               <Text style={styles.downloadBtnText}>
                 Update Now ({updateInfo.fileSize || '70.8 MB'})
               </Text>
-            </TouchableOpacity>
+            </Pressable>
 
             {!updateInfo.isMandatory && (
-              <TouchableOpacity
+              <Pressable
                 style={styles.laterBtn}
                 onPress={handleLaterPress}
-                activeOpacity={0.7}
               >
                 <Text style={styles.laterBtnText}>Remind Me Later</Text>
-              </TouchableOpacity>
+              </Pressable>
             )}
           </View>
         </View>
@@ -166,7 +164,7 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '100%',
-    maxWidth: 380,
+    maxWidth: 440,
     backgroundColor: COLORS.cardBg,
     borderRadius: 26,
     paddingTop: 34,
@@ -363,6 +361,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   laterBtn: {
+    minHeight: 44,
     paddingVertical: 11,
     alignItems: 'center',
     justifyContent: 'center',

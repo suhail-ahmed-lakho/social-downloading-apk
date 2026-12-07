@@ -5,12 +5,13 @@ import {
   Image,
   StyleSheet,
   Text,
-  TouchableOpacity,
+  Pressable,
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+import { COLORS, RADIUS, SHADOWS, SPACING, TOUCH_TARGET, TYPE } from '../theme/colors';
+import { EmptyState } from './ui';
 import {
   cancelDownload,
   clearCompletedDownloads,
@@ -225,91 +226,98 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
         <View style={styles.actionsRow}>
           {isActiveTransfer ? (
             <>
-              <TouchableOpacity
+              <Pressable
                 testID="btn-pause-download"
+                accessibilityRole="button"
+                accessibilityLabel="Pause download"
                 style={styles.secondaryActionBtn}
                 onPress={() => void pauseDownload(item.id)}
-                activeOpacity={0.8}
               >
                 <Ionicons name="pause" size={14} color={COLORS.textPrimary} />
                 <Text style={styles.secondaryActionText}>Pause</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+              </Pressable>
+              <Pressable
                 testID="btn-cancel-download"
+                accessibilityRole="button"
+                accessibilityLabel="Cancel download"
                 style={styles.dangerActionBtn}
                 onPress={() => void cancelDownload(item.id)}
-                activeOpacity={0.8}
               >
                 <Ionicons name="close" size={15} color={COLORS.danger} />
                 <Text style={styles.dangerActionText}>Cancel</Text>
-              </TouchableOpacity>
+              </Pressable>
             </>
           ) : item.status === 'paused' ? (
             <>
-              <TouchableOpacity
+              <Pressable
                 testID="btn-resume-download"
+                accessibilityRole="button"
+                accessibilityLabel="Resume download"
                 style={styles.primaryActionBtn}
                 onPress={() => void resumeDownload(item.id)}
-                activeOpacity={0.8}
               >
                 <Ionicons name="play" size={14} color="#FFFFFF" />
                 <Text style={styles.primaryActionText}>Resume</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+              </Pressable>
+              <Pressable
                 testID="btn-cancel-download"
+                accessibilityRole="button"
+                accessibilityLabel="Cancel download"
                 style={styles.dangerActionBtn}
                 onPress={() => void cancelDownload(item.id)}
-                activeOpacity={0.8}
               >
                 <Ionicons name="close" size={15} color={COLORS.danger} />
                 <Text style={styles.dangerActionText}>Cancel</Text>
-              </TouchableOpacity>
+              </Pressable>
             </>
           ) : item.status === 'completed' ? (
             <>
-              <TouchableOpacity
+              <Pressable
                 testID="btn-share-download"
+                accessibilityRole="button"
+                accessibilityLabel="Share or open downloaded file"
                 style={styles.successActionBtn}
                 onPress={() => void handleShare(item)}
-                activeOpacity={0.8}
               >
                 <Ionicons name="share-social" size={14} color={COLORS.success} />
                 <Text style={styles.successActionText}>Share / Open</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+              </Pressable>
+              <Pressable
                 style={styles.secondaryActionBtn}
                 onPress={onOpenSaved}
-                activeOpacity={0.8}
               >
                 <Ionicons name="folder-open-outline" size={14} color={COLORS.textSecondary} />
                 <Text style={styles.secondaryActionText}>Saved Tab</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+              </Pressable>
+              <Pressable
                 style={styles.iconOnlyBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Remove download from list"
                 onPress={() => removeQueueItem(item.id)}
-                activeOpacity={0.75}
               >
                 <Ionicons name="trash-outline" size={16} color={COLORS.textMuted} />
-              </TouchableOpacity>
+              </Pressable>
             </>
           ) : (
             <>
-              <TouchableOpacity
+              <Pressable
                 testID="btn-retry-download"
+                accessibilityRole="button"
+                accessibilityLabel="Retry download"
                 style={styles.primaryActionBtn}
                 onPress={() => void retryDownload(item.id)}
-                activeOpacity={0.8}
               >
                 <Ionicons name="refresh" size={14} color="#FFFFFF" />
                 <Text style={styles.primaryActionText}>Retry</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+              </Pressable>
+              <Pressable
                 style={styles.iconOnlyBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Remove download from list"
                 onPress={() => removeQueueItem(item.id)}
-                activeOpacity={0.75}
               >
                 <Ionicons name="trash-outline" size={16} color={COLORS.textMuted} />
-              </TouchableOpacity>
+              </Pressable>
             </>
           )}
         </View>
@@ -331,15 +339,16 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
             </Text>
           </View>
           {hasFinishedItems ? (
-            <TouchableOpacity
+            <Pressable
               testID="btn-clear-completed"
+                accessibilityRole="button"
+                accessibilityLabel="Clear finished downloads"
               style={styles.clearBtn}
               onPress={clearCompletedDownloads}
-              activeOpacity={0.75}
             >
               <Ionicons name="sparkles-outline" size={13} color={COLORS.textSecondary} />
               <Text style={styles.clearBtnText}>Clear Done</Text>
-            </TouchableOpacity>
+            </Pressable>
           ) : null}
         </View>
 
@@ -372,36 +381,30 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
             <Text style={styles.notifPromptText}>
               Turn on alerts to monitor background progress in your status bar.
             </Text>
-            <TouchableOpacity
+            <Pressable
               testID="downloads-enable-notif-btn"
+                accessibilityRole="button"
+                accessibilityLabel="Allow download notifications"
               style={styles.notifPromptBtn}
               onPress={onRequestNotifications}
             >
               <Text style={styles.notifPromptBtnText}>Allow</Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
         ) : null}
       </View>
 
       {queue.items.length === 0 ? (
-        <View style={styles.emptyState} testID="downloads-empty-state">
-          <View style={styles.emptyIconCircle}>
-            <Ionicons name="cloud-download-outline" size={32} color={COLORS.accentPrimary} />
-          </View>
-          <Text style={styles.emptyTitle}>No Active Downloads</Text>
-          <Text style={styles.emptyDesc}>
-            Start any video or MP3 download from the Home tab. Transfers continue reliably in the
-            background with live speed and remaining MB tracking.
-          </Text>
-          <TouchableOpacity
-            testID="downloads-go-home-btn"
-            style={styles.emptyCtaBtn}
-            onPress={onGoToHome}
-            activeOpacity={0.85}
-          >
-            <Ionicons name="add-circle" size={16} color="#FFFFFF" />
-            <Text style={styles.emptyCtaText}>Paste Link on Home</Text>
-          </TouchableOpacity>
+        <View style={styles.emptyWrap}>
+          <EmptyState
+            testID="downloads-empty-state"
+            icon="cloud-download-outline"
+            title="No Active Downloads"
+            message="Start any video or MP3 download from Home. Transfers continue in the background with live speed and remaining size tracking."
+            actionLabel="Paste Link on Home"
+            actionTestID="downloads-go-home-btn"
+            onAction={onGoToHome}
+          />
         </View>
       ) : (
         <FlatList
@@ -410,6 +413,10 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
           renderItem={renderItem}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={6}
+          maxToRenderPerBatch={6}
+          windowSize={7}
+          removeClippedSubviews
         />
       )}
     </View>
@@ -421,9 +428,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerPanel: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 14,
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
+    paddingHorizontal: SPACING.xl,
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.lg,
   },
   titleRow: {
     flexDirection: 'row',
@@ -433,14 +443,13 @@ const styles = StyleSheet.create({
   },
   screenTitle: {
     color: COLORS.textPrimary,
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.4,
+    ...TYPE.title,
   },
   screenSubtitle: {
     color: COLORS.textMuted,
-    fontSize: 12,
-    marginTop: 2,
+    fontSize: 12.5,
+    lineHeight: 17,
+    marginTop: 3,
   },
   clearBtn: {
     flexDirection: 'row',
@@ -449,9 +458,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.cardBg,
     borderWidth: 1,
     borderColor: COLORS.cardBorderLight,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
+    minHeight: TOUCH_TARGET,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.md,
   },
   clearBtnText: {
     color: COLORS.textSecondary,
@@ -462,11 +471,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.cardBg,
-    borderRadius: 16,
+    borderRadius: RADIUS.lg,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    paddingVertical: SPACING.lg,
+    paddingHorizontal: SPACING.lg,
+    ...SHADOWS.card,
   },
   statBox: {
     flex: 1,
@@ -479,20 +489,24 @@ const styles = StyleSheet.create({
   },
   statLabel: {
     color: COLORS.textMuted,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.7,
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.8,
     marginBottom: 3,
   },
   statNumber: {
     color: COLORS.textPrimary,
-    fontSize: 16,
+    fontSize: 18,
+    lineHeight: 22,
     fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   statSpeed: {
     color: COLORS.accentPrimary,
-    fontSize: 15,
+    fontSize: 16,
+    lineHeight: 22,
     fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   notifPrompt: {
     flexDirection: 'row',
@@ -502,9 +516,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(245, 158, 11, 0.1)',
     borderWidth: 1,
     borderColor: 'rgba(245, 158, 11, 0.25)',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+    borderRadius: RADIUS.lg,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md,
   },
   notifPromptText: {
     flex: 1,
@@ -514,9 +528,10 @@ const styles = StyleSheet.create({
   },
   notifPromptBtn: {
     backgroundColor: '#F59E0B',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
+    minHeight: TOUCH_TARGET,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.md,
   },
   notifPromptBtnText: {
     color: '#080A0F',
@@ -524,16 +539,20 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   listContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 24,
-    gap: 12,
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
+    paddingHorizontal: SPACING.xl,
+    paddingBottom: SPACING.xxl,
+    gap: SPACING.md,
   },
   card: {
     backgroundColor: COLORS.cardBg,
-    borderRadius: 18,
+    borderRadius: RADIUS.xl,
     borderWidth: 1,
-    borderColor: COLORS.cardBorderLight,
-    padding: 14,
+    borderColor: COLORS.cardBorder,
+    padding: SPACING.lg,
+    ...SHADOWS.card,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -541,15 +560,15 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   thumb: {
-    width: 52,
-    height: 52,
-    borderRadius: 12,
+    width: 56,
+    height: 56,
+    borderRadius: RADIUS.md,
     backgroundColor: COLORS.cardBgLight,
   },
   thumbFallback: {
-    width: 52,
-    height: 52,
-    borderRadius: 12,
+    width: 56,
+    height: 56,
+    borderRadius: RADIUS.md,
     backgroundColor: COLORS.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
@@ -590,15 +609,15 @@ const styles = StyleSheet.create({
   },
   itemTitle: {
     color: COLORS.textPrimary,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
-    lineHeight: 19,
+    lineHeight: 20,
   },
   progressSection: {
     marginBottom: 12,
   },
   progressTrack: {
-    height: 7,
+    height: 8,
     backgroundColor: COLORS.cardBgElevated,
     borderRadius: 4,
     overflow: 'hidden',
@@ -610,10 +629,10 @@ const styles = StyleSheet.create({
   telemetryGrid: {
     flexDirection: 'row',
     backgroundColor: COLORS.surface,
-    borderRadius: 12,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
-    paddingVertical: 9,
+    paddingVertical: SPACING.md,
     paddingHorizontal: 6,
     marginBottom: 8,
   },
@@ -623,20 +642,24 @@ const styles = StyleSheet.create({
   },
   telemetryLabel: {
     color: COLORS.textMuted,
-    fontSize: 9.5,
+    fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.4,
     marginBottom: 2,
   },
   telemetryValue: {
     color: COLORS.textPrimary,
-    fontSize: 12,
+    fontSize: 12.5,
+    lineHeight: 16,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   telemetryValueAccent: {
     color: COLORS.accentPrimary,
-    fontSize: 12.5,
+    fontSize: 13,
+    lineHeight: 16,
     fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   subTelemetryRow: {
     flexDirection: 'row',
@@ -686,8 +709,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     backgroundColor: COLORS.accentPrimary,
-    paddingVertical: 9,
-    borderRadius: 10,
+    minHeight: TOUCH_TARGET,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
   },
   primaryActionText: {
     color: '#FFFFFF',
@@ -703,8 +727,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.cardBgLight,
     borderWidth: 1,
     borderColor: COLORS.cardBorderLight,
-    paddingVertical: 9,
-    borderRadius: 10,
+    minHeight: TOUCH_TARGET,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
   },
   secondaryActionText: {
     color: COLORS.textPrimary,
@@ -720,8 +745,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.successSoft,
     borderWidth: 1,
     borderColor: 'rgba(16, 185, 129, 0.3)',
-    paddingVertical: 9,
-    borderRadius: 10,
+    minHeight: TOUCH_TARGET,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
   },
   successActionText: {
     color: COLORS.success,
@@ -737,8 +763,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(239, 68, 68, 0.28)',
     paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
+    minHeight: TOUCH_TARGET,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
   },
   dangerActionText: {
     color: COLORS.danger,
@@ -746,56 +773,21 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   iconOnlyBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
+    borderRadius: RADIUS.md,
     backgroundColor: COLORS.cardBgLight,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emptyState: {
+  emptyWrap: {
     flex: 1,
-    alignItems: 'center',
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 32,
-  },
-  emptyIconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: COLORS.accentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  emptyTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 18,
-    fontWeight: '800',
-    marginBottom: 8,
-  },
-  emptyDesc: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 20,
-  },
-  emptyCtaBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: COLORS.accentPrimary,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    borderRadius: 12,
-  },
-  emptyCtaText: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
-    fontWeight: '700',
   },
 });
 

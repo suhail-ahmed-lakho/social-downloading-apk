@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
+import { FontAwesome5 } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { AppLogo } from './AppLogo';
 import { COLORS } from '../theme/colors';
@@ -22,22 +22,38 @@ interface OpeningSplashScreenProps {
 export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
   onAnimationFinish,
 }) => {
-  const logoScale = useRef(new Animated.Value(0.4)).current;
-  const logoOpacity = useRef(new Animated.Value(0)).current;
-  const logoRotate = useRef(new Animated.Value(0)).current;
-
-  const glowScale = useRef(new Animated.Value(0.6)).current;
-  const glowOpacity = useRef(new Animated.Value(0)).current;
-
-  const textOpacity = useRef(new Animated.Value(0)).current;
-  const textTranslateY = useRef(new Animated.Value(14)).current;
-
-  const chipsOpacity = useRef(new Animated.Value(0)).current;
-  const chipsTranslateY = useRef(new Animated.Value(12)).current;
-
-  const loaderWidth = useRef(new Animated.Value(0)).current;
-  const screenOpacity = useRef(new Animated.Value(1)).current;
-  const screenScale = useRef(new Animated.Value(1)).current;
+  const [animations] = useState(() => ({
+    logoScale: new Animated.Value(0.4),
+    logoOpacity: new Animated.Value(0),
+    logoRotate: new Animated.Value(0),
+    glowScale: new Animated.Value(0.6),
+    glowOpacity: new Animated.Value(0),
+    textOpacity: new Animated.Value(0),
+    textTranslateY: new Animated.Value(14),
+    chipsOpacity: new Animated.Value(0),
+    chipsTranslateY: new Animated.Value(12),
+    loaderWidth: new Animated.Value(0),
+    screenOpacity: new Animated.Value(1),
+    screenScale: new Animated.Value(1),
+  }));
+  const {
+    logoScale,
+    logoOpacity,
+    logoRotate,
+    glowScale,
+    glowOpacity,
+    textOpacity,
+    textTranslateY,
+    chipsOpacity,
+    chipsTranslateY,
+    loaderWidth,
+    screenOpacity,
+    screenScale,
+  } = animations;
+  const finishRef = useRef(onAnimationFinish);
+  useEffect(() => {
+    finishRef.current = onAnimationFinish;
+  }, [onAnimationFinish]);
 
   const [statusText, setStatusText] = useState('BOOTING ENGINES...');
 
@@ -47,7 +63,7 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
     // Initial tactile feedback
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    } catch (_) {}
+    } catch {}
 
     // 1. Glowing ambient pulse behind logo
     Animated.parallel([
@@ -136,7 +152,7 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
       setStatusText('ULTRA SPEED READY');
       try {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      } catch (_) {}
+      } catch {}
     }, 600);
 
     // 6. Cinematic zoom & fade transition to main app
@@ -155,7 +171,7 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
           useNativeDriver: useNative,
         }),
       ]).start(() => {
-        onAnimationFinish();
+        finishRef.current();
       });
     }, 1150);
 
@@ -163,7 +179,20 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
       clearTimeout(textSwitchTimer);
       clearTimeout(exitTimer);
     };
-  }, []);
+  }, [
+    chipsOpacity,
+    chipsTranslateY,
+    glowOpacity,
+    glowScale,
+    loaderWidth,
+    logoOpacity,
+    logoRotate,
+    logoScale,
+    screenOpacity,
+    screenScale,
+    textOpacity,
+    textTranslateY,
+  ]);
 
   const spin = logoRotate.interpolate({
     inputRange: [0, 1],

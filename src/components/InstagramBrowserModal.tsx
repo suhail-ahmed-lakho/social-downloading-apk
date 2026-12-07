@@ -4,7 +4,7 @@ import {
   Text,
   StyleSheet,
   Modal,
-  TouchableOpacity,
+  Pressable,
   ActivityIndicator,
   Platform,
   StatusBar,
@@ -38,6 +38,8 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
   const pro = useProStore();
   const webViewRef = useRef<any>(null);
   const quickFetchTimeoutRef = useRef<any>(null);
+  const deliveredRef = useRef(false);
+  const sessionRef = useRef(0);
 
   const [capturedVideoUrl, setCapturedVideoUrl] = useState<string | null>(null);
   const [capturedPoster, setCapturedPoster] = useState<string | null>(null);
@@ -49,6 +51,8 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
   const [statusPrompt, setStatusPrompt] = useState('Download This Reel (Instant)');
 
   const attemptDeliverMedia = async (url: string, title?: string, poster?: string) => {
+    if (deliveredRef.current) return;
+    deliveredRef.current = true;
     const captureCheck = await pro.recordCapture();
     if (!captureCheck.allowed) {
       Alert.alert(
@@ -70,7 +74,7 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
               if (onOpenProUpgrade) onOpenProUpgrade();
             },
           },
-          { text: 'Cancel', style: 'cancel' },
+          { text: 'Cancel', style: 'cancel', onPress: () => { deliveredRef.current = false; } },
         ]
       );
       return;
@@ -80,22 +84,35 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
     onClose();
   };
 
-  useEffect(() => {
+  // Reset per-open state during render when the session key changes
+  // (React-recommended alternative to setState-in-effect).
+  const sessionKey = `${visible ? 'open' : 'closed'}:${initialUrl}`;
+  const [prevSessionKey, setPrevSessionKey] = useState(sessionKey);
+  if (sessionKey !== prevSessionKey) {
+    setPrevSessionKey(sessionKey);
     if (visible) {
       setCapturedVideoUrl(null);
       setCapturedPoster(null);
       setIsQuickFetching(false);
       setStatusPrompt('Download This Reel (Instant)');
-      if (initialUrl.trim().startsWith('http')) {
-        setCurrentBrowserUrl(initialUrl.trim());
-      }
-    } else {
-      if (quickFetchTimeoutRef.current) {
-        clearTimeout(quickFetchTimeoutRef.current);
-        quickFetchTimeoutRef.current = null;
-      }
+      setIsLoadingPage(true);
+      setCurrentBrowserUrl(
+        initialUrl.trim().startsWith('http') ? initialUrl.trim() : 'https://www.instagram.com'
+      );
     }
-  }, [visible, initialUrl]);
+  }
+
+  useEffect(() => {
+    sessionRef.current += 1;
+    deliveredRef.current = false;
+  }, [sessionKey]);
+
+  useEffect(() => {
+    if (!visible && quickFetchTimeoutRef.current) {
+      clearTimeout(quickFetchTimeoutRef.current);
+      quickFetchTimeoutRef.current = null;
+    }
+  }, [visible]);
 
   useEffect(() => {
     return () => {
@@ -305,24 +322,18 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
           } catch(e) {}
         }
 
-        // 7. Auto-click play buttons
-        var clickables = document.querySelectorAll('[aria-label="Play"], [aria-label="play"], button[type="button"], .EmbeddedMedia, [role="button"]');
+        // 7. Auto-click only explicit play controls (never generic buttons,
+        // which could trigger follow/like/login actions).
+        var clickables = document.querySelectorAll('[aria-label="Play"], [aria-label="play"]');
         for (var j = 0; j < clickables.length; j++) {
           try { clickables[j].click(); } catch(e) {}
-        }
-
-        // 8. Auto-dismiss login popups or overlays if present
-        var dialogs = document.querySelectorAll('div[role="dialog"]');
-        for (var k = 0; k < dialogs.length; k++) {
-          try { dialogs[k].remove(); } catch(e) {}
         }
       }
 
       document.addEventListener('play', scanForMedia, true);
       document.addEventListener('playing', scanForMedia, true);
       document.addEventListener('loadeddata', scanForMedia, true);
-      document.addEventListener('timeupdate', scanForMedia, true);
-      setInterval(scanForMedia, 400);
+      setInterval(scanForMedia, 900);
       scanForMedia();
     })();
     true;
@@ -338,11 +349,14 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
             clearTimeout(quickFetchTimeoutRef.current);
             quickFetchTimeoutRef.current = null;
           }
-          setCapturedVideoUrl(cleaned);
+          if (deliveredRef.current) return;
+          setCapturedVideoUrl((prev) => prev || cleaned);
           if (data.poster) setCapturedPoster(data.poster);
-          // Automatically deliver captured media to main screen and close modal
+          const session = sessionRef.current;
           setTimeout(() => {
-            void attemptDeliverMedia(cleaned, 'Instagram Media', data.poster || undefined);
+            if (sessionRef.current === session) {
+              void attemptDeliverMedia(cleaned, 'Instagram Media', data.poster || undefined);
+            }
           }, 350);
         }
       }
@@ -417,9 +431,9 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
       <View style={styles.safeArea}>
         {/* Browser Top Navigation Bar */}
         <View style={styles.topBar}>
-          <TouchableOpacity onPress={onClose} style={styles.iconBtn}>
+          <Pressable onPress={onClose} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Close Instagram browser">
             <Ionicons name="close" size={24} color={COLORS.textPrimary} />
-          </TouchableOpacity>
+          </Pressable>
 
           <View style={styles.titleColumn}>
             <View style={styles.titleRow}>
@@ -427,21 +441,21 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
               <Text style={styles.titleText}>Instagram Downloader</Text>
               <View style={[styles.limitBadge, pro.isPro && styles.limitBadgePro]}>
                 <Text style={[styles.limitBadgeText, pro.isPro && styles.limitBadgeTextPro]}>
-                  {pro.isPro ? 'VIP UNLIMITED' : `${Math.max(0, 2 - pro.dailyFreePrivateCaptures)}/2 FREE`}
+                  {pro.isPro ? 'PRO UNLIMITED' : `${Math.max(0, 2 - pro.dailyFreePrivateCaptures)}/2 FREE`}
                 </Text>
               </View>
             </View>
             <Text style={styles.subText} numberOfLines={1}>
-              {pro.isPro ? 'VIP access • Unlimited in-app captures' : 'Free users get 2 private captures per day'}
+              {pro.isPro ? 'Pro • Unlimited in-app captures' : 'Free users get 2 private captures per day'}
             </Text>
           </View>
 
-          <TouchableOpacity
+          <Pressable
             onPress={() => webViewRef.current?.reload()}
             style={styles.iconBtn}
           >
             <Feather name="refresh-cw" size={18} color={COLORS.textSecondary} />
-          </TouchableOpacity>
+          </Pressable>
         </View>
 
         {/* Loading Indicator */}
@@ -503,25 +517,23 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
               </View>
             </View>
 
-            <TouchableOpacity
+            <Pressable
               style={styles.downloadCaptureBtn}
               onPress={handleDownload}
-              activeOpacity={0.85}
             >
               <Ionicons name="arrow-down-circle" size={17} color="#FFFFFF" />
               <Text style={styles.downloadCaptureText}>Download HD</Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
         ) : (
           <View style={styles.bottomBarContainer}>
-            <TouchableOpacity
+            <Pressable
               style={[
                 styles.quickExtractBtn,
                 statusPrompt === 'Tap Play on Video to Capture' && styles.quickExtractBtnHint,
               ]}
               onPress={handleQuickDownload}
               disabled={isQuickFetching}
-              activeOpacity={0.85}
             >
               {isQuickFetching ? (
                 <View style={styles.btnRow}>
@@ -538,7 +550,7 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
                   <Text style={styles.quickExtractText}>{statusPrompt}</Text>
                 </View>
               )}
-            </TouchableOpacity>
+            </Pressable>
             <View style={styles.hintBar}>
               <Ionicons name="information-circle-outline" size={16} color={COLORS.textMuted} />
               <Text style={styles.hintText}>
@@ -570,8 +582,8 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.cardBorder,
   },
   iconBtn: {
-    width: 38,
-    height: 38,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 8,

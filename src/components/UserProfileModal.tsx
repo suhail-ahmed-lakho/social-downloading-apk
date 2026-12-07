@@ -4,7 +4,7 @@ import {
   Text,
   StyleSheet,
   Modal,
-  TouchableOpacity,
+  Pressable,
   ScrollView,
   TextInput,
   Alert,
@@ -19,6 +19,7 @@ import * as Haptics from 'expo-haptics';
 import { COLORS } from '../theme/colors';
 import {
   useProStore,
+  syncLicenseWithBackend,
   calculateRemainingTime,
   getPlanDisplayMeta,
   getLiveSupportWhatsapp,
@@ -43,7 +44,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
   useEffect(() => {
     if (visible) {
-      void pro.syncLicense();
+      void syncLicenseWithBackend();
     }
   }, [visible]);
 
@@ -160,9 +161,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       <View style={styles.safeArea}>
         {/* Top Navigation Bar */}
         <View style={styles.topBar}>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
+          <Pressable onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Close">
             <Ionicons name="close" size={22} color={COLORS.textPrimary} />
-          </TouchableOpacity>
+          </Pressable>
           <View style={styles.topTitleCol}>
             <View style={styles.badgeRow}>
               <Text style={styles.topTitle}>My VIP Account</Text>
@@ -172,10 +173,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             </View>
             <Text style={styles.topSubtitle}>Identity & Subscription Status</Text>
           </View>
-          <TouchableOpacity
+          <Pressable
             onPress={() => void handleManualSync()}
             style={styles.closeBtn}
-            activeOpacity={0.7}
             disabled={isSyncing}
           >
             <Ionicons
@@ -183,7 +183,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               size={20}
               color={COLORS.accentPrimary}
             />
-          </TouchableOpacity>
+          </Pressable>
         </View>
 
         <ScrollView
@@ -214,16 +214,15 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     {pro.userName}
                   </Text>
                   {!isEditingName && (
-                    <TouchableOpacity
+                    <Pressable
                       style={styles.editPencilBtn}
                       onPress={() => {
                         setNameInput(pro.userName);
                         setIsEditingName(true);
                       }}
-                      activeOpacity={0.7}
                     >
                       <Feather name="edit-2" size={13} color={COLORS.accentPrimary} />
-                    </TouchableOpacity>
+                    </Pressable>
                   )}
                 </View>
                 <Text style={styles.userSubtext}>
@@ -250,31 +249,28 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   Admin will see this name on the dashboard to verify your payment receipts.
                 </Text>
                 <View style={styles.editorBtnRow}>
-                  <TouchableOpacity
+                  <Pressable
                     style={styles.saveNameBtn}
                     onPress={() => void handleSaveName()}
-                    activeOpacity={0.8}
                   >
                     <Ionicons name="checkmark" size={14} color="#FFFFFF" />
                     <Text style={styles.saveNameBtnText}>Save Name</Text>
-                  </TouchableOpacity>
+                  </Pressable>
 
-                  <TouchableOpacity
+                  <Pressable
                     style={styles.cancelNameBtn}
                     onPress={() => setIsEditingName(false)}
-                    activeOpacity={0.8}
                   >
                     <Text style={styles.cancelNameBtnText}>Cancel</Text>
-                  </TouchableOpacity>
+                  </Pressable>
 
                   {pro.isCustomName && (
-                    <TouchableOpacity
+                    <Pressable
                       style={styles.resetNameBtn}
                       onPress={() => void handleResetToGuest()}
-                      activeOpacity={0.8}
                     >
                       <Text style={styles.resetNameBtnText}>Reset to Guest</Text>
-                    </TouchableOpacity>
+                    </Pressable>
                   )}
                 </View>
               </View>
@@ -287,17 +283,16 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <Text style={styles.idBoxLabel}>GUEST ID</Text>
                 <View style={styles.idBoxInner}>
                   <Text style={styles.idBoxValue}>{pro.guestId}</Text>
-                  <TouchableOpacity
+                  <Pressable
                     onPress={() => void handleCopy(pro.guestId, 'guestId')}
                     style={styles.copySmallBtn}
-                    activeOpacity={0.7}
                   >
                     <Ionicons
                       name={copiedField === 'guestId' ? 'checkmark' : 'copy-outline'}
                       size={13}
                       color={copiedField === 'guestId' ? '#10B981' : COLORS.textMuted}
                     />
-                  </TouchableOpacity>
+                  </Pressable>
                 </View>
               </View>
 
@@ -308,17 +303,16 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <Text style={styles.idBoxValue} numberOfLines={1}>
                     {pro.deviceId}
                   </Text>
-                  <TouchableOpacity
+                  <Pressable
                     onPress={() => void handleCopy(pro.deviceId, 'deviceId')}
                     style={styles.copySmallBtn}
-                    activeOpacity={0.7}
                   >
                     <Ionicons
                       name={copiedField === 'deviceId' ? 'checkmark' : 'copy-outline'}
                       size={13}
                       color={copiedField === 'deviceId' ? '#10B981' : COLORS.textMuted}
                     />
-                  </TouchableOpacity>
+                  </Pressable>
                 </View>
               </View>
             </View>
@@ -484,13 +478,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             <View style={styles.subActionRow}>
               {pro.isPro ? (
                 <>
-                  <TouchableOpacity
+                  <Pressable
                     style={styles.extendPlanBtn}
                     onPress={() => {
                       onClose();
                       onOpenUpgradeModal();
                     }}
-                    activeOpacity={0.8}
                   >
                     <LinearGradient
                       colors={['#F59E0B', '#D97706']}
@@ -501,24 +494,22 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       <MaterialCommunityIcons name="crown" size={15} color="#FFFBEB" />
                       <Text style={styles.extendPlanBtnText}>Extend / Renew Plan</Text>
                     </LinearGradient>
-                  </TouchableOpacity>
+                  </Pressable>
 
-                  <TouchableOpacity
+                  <Pressable
                     style={styles.deactivateBtn}
                     onPress={handleDeactivate}
-                    activeOpacity={0.7}
                   >
                     <Text style={styles.deactivateBtnText}>Log Out Key</Text>
-                  </TouchableOpacity>
+                  </Pressable>
                 </>
               ) : (
-                <TouchableOpacity
+                <Pressable
                   style={styles.upgradeBtnFull}
                   onPress={() => {
                     onClose();
                     onOpenUpgradeModal();
                   }}
-                  activeOpacity={0.8}
                 >
                   <LinearGradient
                     colors={['#F59E0B', '#D97706', '#92400E']}
@@ -527,19 +518,18 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     style={styles.upgradeBtnGradient}
                   >
                     <MaterialCommunityIcons name="crown" size={16} color="#FFFBEB" />
-                    <Text style={styles.upgradeBtnText}>Upgrade to VIP PRO (Rs. 150/mo)</Text>
+                    <Text style={styles.upgradeBtnText}>Upgrade to Pro (Rs. 150/mo)</Text>
                   </LinearGradient>
-                </TouchableOpacity>
+                </Pressable>
               )}
             </View>
           </View>
 
           {/* DEDICATED WHATSAPP SUPPORT BUTTON */}
           <Text style={styles.sectionTitle}>DIRECT PRIORITY SUPPORT</Text>
-          <TouchableOpacity
+          <Pressable
             style={styles.whatsappCard}
             onPress={() => void handleOpenWhatsAppSupport()}
-            activeOpacity={0.8}
           >
             <View style={styles.whatsappIconWrap}>
               <Ionicons name="logo-whatsapp" size={24} color="#25D366" />
@@ -551,7 +541,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#64748B" />
-          </TouchableOpacity>
+          </Pressable>
 
           <View style={{ height: 40 }} />
         </ScrollView>
@@ -576,8 +566,8 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.06)',
   },
   closeBtn: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     borderRadius: 18,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
@@ -617,6 +607,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
     padding: 16,
     paddingBottom: Platform.OS === 'ios' ? 76 : 64,
   },
@@ -660,8 +653,8 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   editPencilBtn: {
-    width: 26,
-    height: 26,
+    width: 44,
+    height: 44,
     borderRadius: 13,
     backgroundColor: 'rgba(255, 107, 0, 0.12)',
     alignItems: 'center',
@@ -707,6 +700,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   saveNameBtn: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -721,6 +715,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   cancelNameBtn: {
+    minHeight: 44,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 8,
@@ -732,6 +727,7 @@ const styles = StyleSheet.create({
     color: '#CBD5E1',
   },
   resetNameBtn: {
+    minHeight: 44,
     paddingHorizontal: 10,
     paddingVertical: 8,
     marginLeft: 'auto',
@@ -948,6 +944,7 @@ const styles = StyleSheet.create({
     color: '#FFFBEB',
   },
   deactivateBtn: {
+    minHeight: 44,
     paddingHorizontal: 12,
     paddingVertical: 11,
     borderRadius: 10,

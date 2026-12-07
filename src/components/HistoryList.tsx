@@ -1,16 +1,18 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   FlatList,
   Image,
-  TouchableOpacity,
+  Pressable,
   Alert,
+  ScrollView,
 } from 'react-native';
 import { Ionicons, Feather, FontAwesome5 } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { COLORS } from '../theme/colors';
+import { COLORS, RADIUS, SHADOWS, SPACING, TOUCH_TARGET } from '../theme/colors';
+import { EmptyState, ScreenHeader } from './ui';
 import { DownloadHistoryItem } from '../types';
 import { AdBannerSlot } from './AdBannerSlot';
 
@@ -21,6 +23,7 @@ interface HistoryListProps {
   onShare: (uri: string) => void;
   onDelete: (id: string) => void;
   onClearAll: () => void;
+  onOpenProUpgrade?: () => void;
 }
 
 const HistoryItemThumbnail: React.FC<{
@@ -56,6 +59,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
   onShare,
   onDelete,
   onClearAll,
+  onOpenProUpgrade,
 }) => {
   const [activeFilter, setActiveFilter] = useState<MediaFilterType>('all');
 
@@ -99,16 +103,26 @@ export const HistoryList: React.FC<HistoryListProps> = ({
 
   const isItemVideo = (item: DownloadHistoryItem): boolean => !isItemAudio(item) && !isItemImage(item);
 
-  const videoCount = items.filter(isItemVideo).length;
-  const audioCount = items.filter(isItemAudio).length;
-  const imageCount = items.filter(isItemImage).length;
-
-  const filteredItems = items.filter((item) => {
-    if (activeFilter === 'videos') return isItemVideo(item);
-    if (activeFilter === 'audio') return isItemAudio(item);
-    if (activeFilter === 'images') return isItemImage(item);
-    return true;
-  });
+  const { videoCount, audioCount, imageCount, filteredItems } = useMemo(() => {
+    const videos = items.filter(isItemVideo);
+    const audio = items.filter(isItemAudio);
+    const images = items.filter(isItemImage);
+    return {
+      videoCount: videos.length,
+      audioCount: audio.length,
+      imageCount: images.length,
+      filteredItems:
+        activeFilter === 'videos'
+          ? videos
+          : activeFilter === 'audio'
+            ? audio
+            : activeFilter === 'images'
+              ? images
+              : items,
+    };
+    // Classification helpers are pure functions of each item.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeFilter, items]);
 
   const getPlatformIcon = (platform: string) => {
     switch (platform) {
@@ -161,21 +175,23 @@ export const HistoryList: React.FC<HistoryListProps> = ({
         </View>
 
         <View style={styles.itemActions}>
-          <TouchableOpacity
+          <Pressable
             style={styles.actionBtn}
+            accessibilityRole="button"
+            accessibilityLabel={`Share ${item.title}`}
             onPress={() => onShare(item.localUri)}
-            activeOpacity={0.7}
           >
             <Ionicons name="share-social-outline" size={15} color={COLORS.accentPrimary} />
-          </TouchableOpacity>
+          </Pressable>
 
-          <TouchableOpacity
+          <Pressable
             style={styles.actionBtn}
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${item.title} from saved media`}
             onPress={() => onDelete(item.id)}
-            activeOpacity={0.7}
           >
             <Ionicons name="trash-outline" size={15} color={COLORS.danger} />
-          </TouchableOpacity>
+          </Pressable>
         </View>
       </View>
     );
@@ -183,15 +199,16 @@ export const HistoryList: React.FC<HistoryListProps> = ({
 
   if (items.length === 0) {
     return (
-      <View style={styles.emptyContainer} testID="screen-history">
-        <View style={styles.emptyIconCircle}>
-          <Ionicons name="folder-open-outline" size={36} color={COLORS.textMuted} />
+      <View style={styles.container} testID="screen-history">
+        <ScreenHeader title="Saved Media" subtitle="Your downloaded videos, audio, and images" />
+        <View style={styles.emptyWrap}>
+          <EmptyState
+            icon="folder-open-outline"
+            title="No Downloaded Media Yet"
+            message="Paste a TikTok, Instagram Reel, YouTube, or Pinterest link on Home to save high-quality media straight to your gallery."
+          />
         </View>
-        <Text style={styles.emptyTitle}>No Downloaded Media Yet</Text>
-        <Text style={styles.emptyText}>
-          Paste a TikTok, Instagram Reel, YouTube, or Pinterest link to save high quality media straight to your gallery!
-        </Text>
-        <AdBannerSlot placement="saved" style={{ marginTop: 24 }} />
+        <AdBannerSlot placement="saved" style={{ marginTop: SPACING.lg }} onPress={onOpenProUpgrade} />
       </View>
     );
   }
@@ -205,27 +222,40 @@ export const HistoryList: React.FC<HistoryListProps> = ({
 
   return (
     <View style={styles.container} testID="screen-history">
-      {/* Top Header with Action */}
-      <View style={styles.listHeader}>
-        <Text style={styles.headerTitle}>Saved Media ({items.length})</Text>
-        <TouchableOpacity onPress={confirmClearAll} activeOpacity={0.7}>
-          <Text style={styles.clearAllText}>Clear All</Text>
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title={`Saved Media (${items.length})`}
+        subtitle="Your downloaded videos, audio, and images"
+        right={
+          <Pressable
+            style={styles.clearAllBtn}
+            onPress={confirmClearAll}
+            accessibilityRole="button"
+            accessibilityLabel="Clear all saved media history"
+          >
+            <Text style={styles.clearAllText}>Clear All</Text>
+          </Pressable>
+        }
+      />
 
       {/* Filter Chips Bar */}
-      <View style={styles.filtersBar}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filtersBar}
+      >
         {filterChips.map((chip) => {
           const isSelected = activeFilter === chip.id;
           return (
-            <TouchableOpacity
+            <Pressable
               key={chip.id}
               style={[styles.filterChip, isSelected && styles.filterChipActive]}
+              accessibilityRole="button"
+              accessibilityLabel={`Show ${chip.label.toLowerCase()} (${chip.count})`}
+              accessibilityState={{ selected: isSelected }}
               onPress={() => {
-                Haptics.selectionAsync();
+                void Haptics.selectionAsync().catch(() => {});
                 setActiveFilter(chip.id);
               }}
-              activeOpacity={0.75}
             >
               <Ionicons
                 name={chip.icon}
@@ -235,13 +265,13 @@ export const HistoryList: React.FC<HistoryListProps> = ({
               <Text style={[styles.filterChipText, isSelected && styles.filterChipTextActive]}>
                 {chip.label} ({chip.count})
               </Text>
-            </TouchableOpacity>
+            </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
 
       {/* Ad Placement Hook */}
-      <AdBannerSlot placement="saved" style={{ marginBottom: 12 }} />
+      <AdBannerSlot placement="saved" style={{ marginBottom: 12 }} onPress={onOpenProUpgrade} />
 
       {filteredItems.length === 0 ? (
         <View style={styles.filterEmptyBox}>
@@ -257,6 +287,10 @@ export const HistoryList: React.FC<HistoryListProps> = ({
           renderItem={renderItem}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          removeClippedSubviews
         />
       )}
     </View>
@@ -266,36 +300,36 @@ export const HistoryList: React.FC<HistoryListProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: 22,
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
   },
-  listHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  headerTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
+  clearAllBtn: {
+    minHeight: TOUCH_TARGET,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.dangerSoft,
   },
   clearAllText: {
-    fontSize: 12,
+    fontSize: 12.5,
     color: COLORS.danger,
-    fontWeight: '600',
+    fontWeight: '800',
   },
   filtersBar: {
     flexDirection: 'row',
-    gap: 8,
-    marginBottom: 10,
+    gap: SPACING.sm,
+    paddingHorizontal: SPACING.xl,
+    paddingBottom: SPACING.md,
   },
   filterChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
+    gap: 6,
+    minHeight: TOUCH_TARGET,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.pill,
     backgroundColor: COLORS.cardBg,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
@@ -305,9 +339,10 @@ const styles = StyleSheet.create({
     borderColor: COLORS.accentPrimary,
   },
   filterChipText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: COLORS.textMuted,
+    fontSize: 12.5,
+    lineHeight: 16,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
   },
   filterChipTextActive: {
     color: '#FFFFFF',
@@ -324,23 +359,25 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
   },
   listContent: {
-    gap: 12,
-    paddingBottom: 36,
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.xl,
+    paddingBottom: SPACING.xxxl,
   },
   itemCard: {
     flexDirection: 'row',
     backgroundColor: COLORS.cardBg,
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    ...SHADOWS.card,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
-    gap: 14,
+    gap: SPACING.md,
   },
   thumbWrapper: {
-    width: 64,
-    height: 64,
-    borderRadius: 10,
+    width: 68,
+    height: 68,
+    borderRadius: RADIUS.md,
     overflow: 'hidden',
     position: 'relative',
     backgroundColor: '#0E121B',
@@ -370,61 +407,40 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   itemTitle: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '700',
     color: COLORS.textPrimary,
-    lineHeight: 18,
+    lineHeight: 19,
     marginBottom: 4,
   },
   itemMeta: {
-    fontSize: 11,
+    fontSize: 12,
+    lineHeight: 16,
     color: COLORS.textSecondary,
     marginBottom: 3,
   },
   itemDate: {
-    fontSize: 10,
+    fontSize: 11.5,
+    lineHeight: 15,
     color: COLORS.textMuted,
   },
   itemActions: {
-    flexDirection: 'row',
+    flexDirection: 'column',
     alignItems: 'center',
-    gap: 8,
+    gap: SPACING.xs,
   },
   actionBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
     backgroundColor: COLORS.cardBgLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emptyContainer: {
+  emptyWrap: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 40,
-  },
-  emptyIconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: COLORS.cardBg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: COLORS.cardBorder,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginBottom: 8,
-  },
-  emptyText: {
-    fontSize: 13,
-    color: COLORS.textMuted,
-    textAlign: 'center',
-    lineHeight: 20,
   },
 });

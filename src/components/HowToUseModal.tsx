@@ -4,7 +4,7 @@ import {
   Text,
   StyleSheet,
   Modal,
-  TouchableOpacity,
+  Pressable,
   ScrollView,
 } from 'react-native';
 import { Ionicons, FontAwesome5, Feather } from '@expo/vector-icons';
@@ -89,12 +89,12 @@ export const HowToUseModal: React.FC<HowToUseModalProps> = ({
               </View>
               <View style={styles.teamBadgeRow}>
                 <Ionicons name="shield-checkmark" size={11} color={COLORS.accentPrimary} />
-                <Text style={styles.teamBadgeText}>by Lakho's team</Text>
+                <Text style={styles.teamBadgeText}>by Lakho&apos;s team</Text>
               </View>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <Pressable onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Close">
               <Ionicons name="close" size={20} color={COLORS.textSecondary} />
-            </TouchableOpacity>
+            </Pressable>
           </View>
 
           <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
@@ -123,33 +123,31 @@ export const HowToUseModal: React.FC<HowToUseModalProps> = ({
             <View style={styles.tipBox}>
               <Ionicons name="images-outline" size={18} color={COLORS.accentPrimary} />
               <Text style={styles.tipText}>
-                Downloaded media is saved to your device's Camera Roll / Photos under the "OmniSaver" album, and songs in "OmniSaver Songs".
+                Downloaded media is saved to your device&apos;s Camera Roll / Photos under the &quot;OmniSaver&quot; album, and songs in &quot;OmniSaver Songs&quot;.
               </Text>
             </View>
 
             {/* Check for updates button */}
             {onCheckUpdates && (
-              <TouchableOpacity
+              <Pressable
                 style={styles.checkUpdateBtn}
                 onPress={() => {
                   onClose();
                   onCheckUpdates();
                 }}
-                activeOpacity={0.8}
               >
                 <Ionicons name="sync-outline" size={16} color={COLORS.accentPrimary} />
                 <Text style={styles.checkUpdateBtnText}>Check for App Updates</Text>
-              </TouchableOpacity>
+              </Pressable>
             )}
           </ScrollView>
 
-          <TouchableOpacity
+          <Pressable
             style={styles.doneBtn}
             onPress={onClose}
-            activeOpacity={0.8}
           >
             <Text style={styles.doneBtnText}>Got It!</Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
       </View>
     </Modal>
@@ -163,6 +161,8 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalCard: {
+    width: '100%',
+    maxWidth: 560,
     backgroundColor: COLORS.cardBg,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
@@ -193,7 +193,12 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   closeBtn: {
-    padding: 6,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+    backgroundColor: COLORS.cardBgLight,
   },
   content: {
     marginBottom: 18,
@@ -286,6 +291,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   checkUpdateBtn: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -303,6 +309,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   doneBtn: {
+    minHeight: 44,
     backgroundColor: COLORS.accentPrimary,
     paddingVertical: 14,
     borderRadius: 14,

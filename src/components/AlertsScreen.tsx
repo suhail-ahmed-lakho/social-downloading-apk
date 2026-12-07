@@ -5,13 +5,14 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
-  TouchableOpacity,
+  Pressable,
   View,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+import { COLORS, RADIUS, SHADOWS, SPACING, TOUCH_TARGET } from '../theme/colors';
+import { EmptyState, ScreenHeader } from './ui';
 import {
   checkRemoteAnnouncements,
   clearNotifications,
@@ -89,17 +90,20 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
           </View>
           {__DEV__ && (
             <View style={styles.statusActionsRow}>
-              <TouchableOpacity
+              <Pressable
                 testID="alerts-test-btn"
+                accessibilityRole="button"
+                accessibilityLabel="Send test alert"
                 style={styles.testBtn}
                 onPress={() => void sendTestNotification()}
-                activeOpacity={0.8}
               >
                 <Ionicons name="paper-plane" size={13} color={COLORS.textPrimary} />
                 <Text style={styles.testBtnText}>Send Test Alert</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+              </Pressable>
+              <Pressable
                 testID="alerts-push-info-btn"
+                accessibilityRole="button"
+                accessibilityLabel="Toggle push setup details"
                 style={styles.pushSetupToggle}
                 onPress={() => setShowPushSetup((prev) => !prev)}
               >
@@ -107,7 +111,7 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
                 <Text style={styles.pushSetupToggleText}>
                   {showPushSetup ? 'Hide Push Setup' : 'Broadcast Setup'}
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             </View>
           )}
         </View>
@@ -130,33 +134,38 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
             </View>
           </View>
           <View style={styles.statusActionsRow}>
-            <TouchableOpacity
+            <Pressable
               testID="alerts-open-settings-btn"
+                accessibilityRole="button"
+                accessibilityLabel="Open app notification settings"
               style={styles.enableBtn}
               onPress={() => void openNotificationSettings()}
-              activeOpacity={0.85}
             >
               <Ionicons name="settings-outline" size={14} color="#FFFFFF" />
               <Text style={styles.enableBtnText}>Open App Settings</Text>
-            </TouchableOpacity>
+            </Pressable>
             {__DEV__ && (
               <>
-                <TouchableOpacity
+                <Pressable
                   testID="alerts-test-btn"
+                accessibilityRole="button"
+                accessibilityLabel="Send test alert"
                   style={styles.testBtn}
                   onPress={() => void sendTestNotification()}
                 >
                   <Text style={styles.testBtnText}>Add In-App Alert</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
+                </Pressable>
+                <Pressable
                   testID="alerts-push-info-btn"
+                accessibilityRole="button"
+                accessibilityLabel="Toggle push setup details"
                   style={styles.pushSetupToggle}
                   onPress={() => setShowPushSetup((prev) => !prev)}
                 >
                   <Text style={styles.pushSetupToggleText}>
                     {showPushSetup ? 'Hide Setup' : 'Push Setup'}
                   </Text>
-                </TouchableOpacity>
+                </Pressable>
               </>
             )}
           </View>
@@ -178,25 +187,28 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
           </View>
         </View>
         <View style={styles.statusActionsRow}>
-          <TouchableOpacity
+          <Pressable
             testID="alerts-enable-btn"
+                accessibilityRole="button"
+                accessibilityLabel="Allow notifications"
             style={styles.enableBtn}
             onPress={() => void requestNotificationPermissions()}
-            activeOpacity={0.85}
           >
             <Ionicons name="checkmark-circle" size={15} color="#FFFFFF" />
             <Text style={styles.enableBtnText}>Allow Notifications</Text>
-          </TouchableOpacity>
+          </Pressable>
           {__DEV__ && (
-            <TouchableOpacity
+            <Pressable
               testID="alerts-push-info-btn"
+                accessibilityRole="button"
+                accessibilityLabel="Toggle push setup details"
               style={styles.pushSetupToggle}
               onPress={() => setShowPushSetup((prev) => !prev)}
             >
               <Text style={styles.pushSetupToggleText}>
                 {showPushSetup ? 'Hide Setup' : 'Push Setup'}
               </Text>
-            </TouchableOpacity>
+            </Pressable>
           )}
         </View>
       </View>
@@ -224,12 +236,14 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
     const categoryLabel = isDownload ? 'DOWNLOAD' : isAnnouncement ? 'UPDATE' : 'VIP / SYSTEM';
 
     return (
-      <TouchableOpacity
-        testID={`alert-item-${item.id}`}
-        style={[styles.feedItem, !item.read && styles.feedItemUnread]}
-        onPress={() => markNotificationRead(item.id)}
-        activeOpacity={0.85}
-      >
+      <View style={[styles.feedItem, !item.read && styles.feedItemUnread]}>
+        <Pressable
+          testID={`alert-item-${item.id}`}
+          style={styles.feedPressable}
+          accessibilityRole="button"
+          accessibilityLabel={`${item.title}. ${item.read ? 'Read' : 'Unread'}`}
+          onPress={() => markNotificationRead(item.id)}
+        >
         <View style={[styles.feedIconBox, { backgroundColor: iconBg }]}>
           <Ionicons name={iconName} size={19} color={iconColor} />
         </View>
@@ -248,62 +262,74 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
               </View>
               <Text style={styles.feedTime}>{formatRelativeTime(item.createdAt)}</Text>
             </View>
-            {item.ctaUrl ? (
-              <TouchableOpacity onPress={() => void Linking.openURL(item.ctaUrl!)}>
-                <Text style={styles.ctaLink}>Open ›</Text>
-              </TouchableOpacity>
-            ) : null}
           </View>
         </View>
-      </TouchableOpacity>
+        </Pressable>
+        {item.ctaUrl ? (
+          <Pressable
+            style={styles.ctaButton}
+            accessibilityRole="button"
+            accessibilityLabel={`Open link for ${item.title}`}
+            onPress={() => void Linking.openURL(item.ctaUrl!)}
+          >
+            <Text style={styles.ctaLink}>Open ›</Text>
+          </Pressable>
+        ) : null}
+      </View>
     );
   };
 
   return (
     <View style={styles.container} testID="screen-alerts">
       <View style={styles.topSection}>
-        <View style={styles.headerRow}>
-          <View style={{ flex: 1, marginRight: 8 }}>
-            <Text style={styles.screenTitle}>Alerts</Text>
-            <Text style={styles.screenSubtitle}>
-              {notificationState.unreadCount > 0
-                ? `${notificationState.unreadCount} unread updates`
-                : 'VIP updates & download alerts'}
-            </Text>
-          </View>
-          <View style={styles.headerActions}>
-            <TouchableOpacity
-              testID="alerts-sync-btn"
-              style={styles.smallGhostBtn}
-              onPress={() => void handleRefresh()}
-              disabled={isRefreshing}
-            >
-              <Ionicons
-                name={isRefreshing ? 'sync' : 'refresh-outline'}
-                size={14}
-                color={COLORS.accentPrimary}
-              />
-            </TouchableOpacity>
-            {notificationState.items.length > 0 ? (
-              <>
-                <TouchableOpacity
-                  testID="alerts-mark-read-btn"
-                  style={styles.smallGhostBtn}
-                  onPress={markAllNotificationsRead}
-                >
-                  <Text style={styles.smallGhostText}>Read All</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  testID="alerts-clear-btn"
-                  style={styles.smallGhostBtn}
-                  onPress={clearNotifications}
-                >
-                  <Text style={styles.smallGhostText}>Clear</Text>
-                </TouchableOpacity>
-              </>
-            ) : null}
-          </View>
-        </View>
+        <ScreenHeader
+          title="Alerts"
+          subtitle={
+            notificationState.unreadCount > 0
+              ? `${notificationState.unreadCount} unread updates`
+              : 'VIP updates & download alerts'
+          }
+          right={
+            <View style={styles.headerActions}>
+              <Pressable
+                testID="alerts-sync-btn"
+                accessibilityRole="button"
+                accessibilityLabel="Refresh alerts"
+                style={styles.smallGhostBtn}
+                onPress={() => void handleRefresh()}
+                disabled={isRefreshing}
+              >
+                <Ionicons
+                  name={isRefreshing ? 'sync' : 'refresh-outline'}
+                  size={17}
+                  color={COLORS.accentPrimary}
+                />
+              </Pressable>
+              {notificationState.items.length > 0 ? (
+                <>
+                  <Pressable
+                    testID="alerts-mark-read-btn"
+                    accessibilityRole="button"
+                    accessibilityLabel="Mark all alerts as read"
+                    style={styles.smallGhostBtn}
+                    onPress={markAllNotificationsRead}
+                  >
+                    <Text style={styles.smallGhostText}>Read All</Text>
+                  </Pressable>
+                  <Pressable
+                    testID="alerts-clear-btn"
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear all alerts"
+                    style={styles.smallGhostBtn}
+                    onPress={clearNotifications}
+                  >
+                    <Text style={styles.smallGhostText}>Clear</Text>
+                  </Pressable>
+                </>
+              ) : null}
+            </View>
+          }
+        />
 
         {renderStatusCard()}
 
@@ -322,21 +348,22 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
                   ? `Token: ${notificationState.expoPushToken}`
                   : `EAS Project: ${notificationState.projectId || 'Not set'}`}
               </Text>
-              <TouchableOpacity style={styles.copyTokenBtn} onPress={() => void handleCopyToken()}>
+              <Pressable style={styles.copyTokenBtn} onPress={() => void handleCopyToken()}>
                 <Text style={styles.copyTokenText}>{copiedToken ? 'Copied' : 'Copy'}</Text>
-              </TouchableOpacity>
+              </Pressable>
             </View>
           </View>
         ) : null}
       </View>
 
       {notificationState.items.length === 0 ? (
-        <View style={styles.emptyBox} testID="alerts-empty-state">
-          <Ionicons name="notifications-outline" size={32} color={COLORS.textMuted} />
-          <Text style={styles.emptyTitle}>You're All Caught Up</Text>
-          <Text style={styles.emptyText}>
-            Notifications from completed downloads and OmniSaver announcements will appear here.
-          </Text>
+        <View style={styles.emptyWrap}>
+          <EmptyState
+            testID="alerts-empty-state"
+            icon="notifications-outline"
+            title="You’re All Caught Up"
+            message="Notifications from completed downloads and OmniSaver announcements will appear here."
+          />
         </View>
       ) : (
         <FlatList
@@ -345,6 +372,10 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
           renderItem={renderFeedItem}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          removeClippedSubviews
           refreshControl={
             <RefreshControl
               refreshing={isRefreshing}
@@ -362,28 +393,14 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
   },
   topSection: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 12,
-    gap: 12,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  screenTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.4,
-  },
-  screenSubtitle: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-    marginTop: 2,
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.md,
+    gap: SPACING.md,
   },
   headerActions: {
     flexDirection: 'row',
@@ -393,22 +410,27 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.cardBg,
     borderWidth: 1,
     borderColor: COLORS.cardBorderLight,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 9,
+    minWidth: TOUCH_TARGET,
+    minHeight: TOUCH_TARGET,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.md,
   },
   smallGhostText: {
     color: COLORS.textSecondary,
-    fontSize: 11.5,
-    fontWeight: '600',
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   statusCard: {
     backgroundColor: COLORS.cardBg,
-    borderRadius: 16,
+    marginHorizontal: SPACING.xl,
+    borderRadius: RADIUS.xl,
     borderWidth: 1,
-    borderColor: COLORS.cardBorderLight,
-    padding: 14,
-    gap: 12,
+    borderColor: COLORS.cardBorder,
+    padding: SPACING.lg,
+    gap: SPACING.md,
+    ...SHADOWS.card,
   },
   statusCardGranted: {
     borderColor: 'rgba(16, 185, 129, 0.3)',
@@ -422,9 +444,9 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   statusIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -433,14 +455,15 @@ const styles = StyleSheet.create({
   },
   statusTitle: {
     color: COLORS.textPrimary,
-    fontSize: 14.5,
+    fontSize: 15.5,
+    lineHeight: 20,
     fontWeight: '800',
     marginBottom: 3,
   },
   statusSubtitle: {
     color: COLORS.textSecondary,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 12.5,
+    lineHeight: 18,
   },
   statusActionsRow: {
     flexDirection: 'row',
@@ -454,9 +477,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     backgroundColor: COLORS.accentPrimary,
-    paddingVertical: 9,
-    paddingHorizontal: 12,
-    borderRadius: 10,
+    minHeight: TOUCH_TARGET,
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.md,
   },
   enableBtnText: {
     color: '#FFFFFF',
@@ -472,9 +496,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.cardBgLight,
     borderWidth: 1,
     borderColor: COLORS.cardBorderLight,
-    paddingVertical: 9,
-    paddingHorizontal: 12,
-    borderRadius: 10,
+    minHeight: TOUCH_TARGET,
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.md,
   },
   testBtnText: {
     color: COLORS.textPrimary,
@@ -485,9 +510,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
-    borderRadius: 10,
+    minHeight: TOUCH_TARGET,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
@@ -499,10 +526,11 @@ const styles = StyleSheet.create({
   },
   pushInfoBox: {
     backgroundColor: COLORS.surface,
-    borderRadius: 14,
+    marginHorizontal: SPACING.xl,
+    borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: COLORS.cardBorderLight,
-    padding: 12,
+    borderColor: COLORS.cardBorder,
+    padding: SPACING.md,
     gap: 8,
   },
   pushInfoTitle: {
@@ -533,9 +561,10 @@ const styles = StyleSheet.create({
   },
   copyTokenBtn: {
     backgroundColor: COLORS.accentSoft,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 7,
+    minHeight: TOUCH_TARGET,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.md,
   },
   copyTokenText: {
     color: COLORS.accentPrimary,
@@ -543,27 +572,26 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   listContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 24,
-    gap: 10,
+    paddingHorizontal: SPACING.xl,
+    paddingBottom: SPACING.xxl,
+    gap: SPACING.md,
   },
   feedItem: {
-    flexDirection: 'row',
-    gap: 12,
     backgroundColor: COLORS.cardBg,
-    borderRadius: 16,
+    borderRadius: RADIUS.xl,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
-    padding: 13,
+    padding: SPACING.lg,
+    ...SHADOWS.card,
   },
   feedItemUnread: {
     borderColor: COLORS.accentBorder,
     backgroundColor: '#171B29',
   },
   feedIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -579,7 +607,7 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   catBadgeText: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.4,
   },
@@ -596,8 +624,9 @@ const styles = StyleSheet.create({
   feedTitle: {
     flex: 1,
     color: COLORS.textPrimary,
-    fontSize: 13.5,
-    fontWeight: '700',
+    fontSize: 14.5,
+    lineHeight: 19,
+    fontWeight: '800',
   },
   unreadDot: {
     width: 8,
@@ -625,23 +654,18 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '700',
   },
-  emptyBox: {
-    flex: 1,
-    alignItems: 'center',
+  feedPressable: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+  },
+  ctaButton: {
+    alignSelf: 'flex-end',
+    minHeight: TOUCH_TARGET,
     justifyContent: 'center',
-    paddingHorizontal: 32,
-    gap: 8,
+    paddingHorizontal: SPACING.md,
   },
-  emptyTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 17,
-    fontWeight: '800',
-    marginTop: 4,
-  },
-  emptyText: {
-    color: COLORS.textSecondary,
-    fontSize: 12.5,
-    textAlign: 'center',
-    lineHeight: 19,
+  emptyWrap: {
+    flex: 1,
+    justifyContent: 'center',
   },
 });

@@ -1,17 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   TextInput,
   StyleSheet,
-  TouchableOpacity,
+  Pressable,
   Text,
-  ActivityIndicator,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, Feather, FontAwesome5 } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { COLORS } from '../theme/colors';
+import { COLORS, RADIUS, SPACING, TOUCH_TARGET } from '../theme/colors';
+import { PrimaryButton } from './ui';
 import { PlatformType } from '../types';
 import { detectPlatform, cleanInputUrl } from '../services/api/extractor';
 
@@ -28,12 +27,8 @@ export const UrlInputBar: React.FC<UrlInputBarProps> = ({
   onSubmit,
   isLoading,
 }) => {
-  const [detected, setDetected] = useState<PlatformType>('unknown');
+  const detected = useMemo<PlatformType>(() => detectPlatform(url), [url]);
   const [isFocused, setIsFocused] = useState(false);
-
-  useEffect(() => {
-    setDetected(detectPlatform(url));
-  }, [url]);
 
   const handlePaste = async () => {
     try {
@@ -112,104 +107,81 @@ export const UrlInputBar: React.FC<UrlInputBarProps> = ({
         <TextInput
           testID="url-input"
           style={styles.input}
-          placeholder="Paste YouTube, TikTok, Instagram, or Pinterest link..."
+          placeholder="Paste a video or song link"
           placeholderTextColor={COLORS.textMuted}
           value={url}
           onChangeText={onChangeUrl}
           autoCapitalize="none"
+          keyboardType="url"
+          autoComplete="off"
           autoCorrect={false}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
           onSubmitEditing={onSubmit}
           returnKeyType="go"
+          accessibilityLabel="Media link"
+          accessibilityHint="Paste a YouTube, TikTok, Instagram, or Pinterest link"
         />
 
         {url.length > 0 ? (
-          <TouchableOpacity
+          <Pressable
             testID="url-clear-btn"
+            accessibilityRole="button"
+            accessibilityLabel="Clear link"
             style={styles.actionBtn}
             onPress={handleClear}
-            activeOpacity={0.7}
           >
             <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
-          </TouchableOpacity>
+          </Pressable>
         ) : (
-          <TouchableOpacity
+          <Pressable
             testID="url-paste-btn"
+            accessibilityRole="button"
+            accessibilityLabel="Paste link from clipboard"
             style={styles.pasteBadge}
             onPress={handlePaste}
-            activeOpacity={0.7}
           >
             <Ionicons name="clipboard-outline" size={12} color={COLORS.accentPrimary} />
             <Text style={styles.pasteText}>Paste</Text>
-          </TouchableOpacity>
+          </Pressable>
         )}
       </View>
 
-      {/* Primary Action Button (Gradient on Active / Loading) */}
-      <TouchableOpacity
+      <PrimaryButton
         testID="get-download-link-btn"
-        onPress={async () => {
-          if (isLoading || !hasUrl) return;
-          try {
-            await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          } catch (_) {}
+        label={isLoading ? 'Fetching media…' : hasUrl ? 'Get Download Link' : 'Paste a Link to Download'}
+        icon="arrow-down-circle-outline"
+        loading={isLoading}
+        disabled={!hasUrl}
+        accessibilityHint="Fetches download options for the pasted link"
+        onPress={() => {
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
           onSubmit();
         }}
-        disabled={!hasUrl || isLoading}
-        activeOpacity={0.85}
-        style={styles.touchableBtn}
-      >
-        {hasUrl || isLoading ? (
-          <LinearGradient
-            colors={COLORS.gradientPrimary}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.gradientBtn}
-          >
-            {isLoading ? (
-              <View style={styles.btnRow}>
-                <ActivityIndicator color="#FFFFFF" size="small" />
-                <Text style={styles.fetchText}>Fetching Media...</Text>
-              </View>
-            ) : (
-              <View style={styles.btnRow}>
-                <Ionicons name="arrow-down-circle" size={18} color="#FFFFFF" />
-                <Text style={styles.fetchText}>Get Download Link</Text>
-              </View>
-            )}
-          </LinearGradient>
-        ) : (
-          <View style={styles.disabledBtn}>
-            <View style={styles.btnRow}>
-              <Ionicons name="arrow-down-circle" size={18} color={COLORS.textMuted} />
-              <Text style={styles.disabledBtnText}>Paste a Link to Download</Text>
-            </View>
-          </View>
-        )}
-      </TouchableOpacity>
+      />
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 16,
-    marginBottom: 14,
-    gap: 10,
+    paddingHorizontal: SPACING.lg,
+    marginBottom: SPACING.lg,
+    gap: SPACING.md,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#111521',
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    height: 54,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    paddingLeft: SPACING.md,
+    paddingRight: SPACING.sm,
+    minHeight: 58,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   inputWrapperFocused: {
-    borderColor: 'rgba(255, 94, 58, 0.6)',
+    borderColor: COLORS.cardBorderActive,
     backgroundColor: COLORS.cardBgLight,
   },
   inputWrapperDetected: {
@@ -219,75 +191,40 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   platformIconFrame: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 32,
+    height: 32,
+    borderRadius: RADIUS.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
   input: {
     flex: 1,
+    minWidth: 0,
+    minHeight: TOUCH_TARGET,
     color: COLORS.textPrimary,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '500',
   },
   actionBtn: {
-    padding: 6,
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   pasteBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.accentSoft,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 9,
+    minHeight: TOUCH_TARGET,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.md,
     gap: 5,
     borderWidth: 1,
     borderColor: COLORS.accentBorder,
   },
   pasteText: {
     color: COLORS.accentPrimary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  touchableBtn: {
-    borderRadius: 14,
-    overflow: 'hidden',
-  },
-  gradientBtn: {
-    height: 50,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: COLORS.accentPrimary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 6,
-  },
-  disabledBtn: {
-    height: 50,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.cardBg,
-    borderWidth: 1,
-    borderColor: COLORS.cardBorder,
-  },
-  btnRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  fetchText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-  },
-  disabledBtnText: {
-    color: COLORS.textMuted,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '800',
   },
 });
