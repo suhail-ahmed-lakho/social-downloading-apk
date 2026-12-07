@@ -5,6 +5,7 @@ import {
   CURRENT_VERSION_CODE,
   AppReleaseManifest,
 } from '../../config/updateConfig';
+import { formatApkSize } from './apkUpdater';
 
 export interface UpdateCheckResult {
   hasUpdate: boolean;
@@ -14,6 +15,7 @@ export interface UpdateCheckResult {
   releaseTitle: string;
   releaseDate?: string;
   fileSize?: string;
+  fileSizeBytes?: number;
   downloadUrl: string;
   changelog: string[];
 }
@@ -105,7 +107,8 @@ export async function checkForAppUpdates(forceCheck: boolean = false): Promise<U
             releaseTitle: manifest.releaseTitle || `OmniSaver v${manifest.version}`,
             releaseDate: manifest.releaseDate,
             downloadUrl: manifest.downloadUrl || UPDATE_CONFIG.defaultDownloadUrl,
-            fileSize: manifest.fileSize,
+            fileSize: formatApkSize(manifest.fileSizeBytes, manifest.fileSize),
+            fileSizeBytes: manifest.fileSizeBytes,
             changelog,
           };
         }
@@ -119,7 +122,8 @@ export async function checkForAppUpdates(forceCheck: boolean = false): Promise<U
         releaseTitle: manifest.releaseTitle || `OmniSaver v${manifest.version}`,
         releaseDate: manifest.releaseDate,
         downloadUrl: manifest.downloadUrl || UPDATE_CONFIG.defaultDownloadUrl,
-        fileSize: manifest.fileSize,
+        fileSize: formatApkSize(manifest.fileSizeBytes, manifest.fileSize),
+        fileSizeBytes: manifest.fileSizeBytes,
         changelog,
       };
     }
