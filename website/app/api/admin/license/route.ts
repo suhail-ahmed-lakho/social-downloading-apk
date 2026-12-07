@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "@/app/lib/adminAuth";
 import {
   listLicenses,
   createLicense,
@@ -50,12 +51,16 @@ async function notifyDeviceOfLicenseChange(params: {
   ]);
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   const licenses = await listLicenses();
   return NextResponse.json({ success: true, licenses });
 }
 
 export async function POST(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   try {
     const body: any = await req.json();
     const { action } = body;
