@@ -1,38 +1,38 @@
 import { NextResponse } from "next/server";
 import { getAppConfig } from "@/app/lib/db";
+import { BUNDLED_RELEASE_MANIFEST } from "@/app/lib/releaseManifest";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const appConfig = await getAppConfig();
   const vCfg = appConfig.versionConfig;
+  const bundledIsNewer =
+    BUNDLED_RELEASE_MANIFEST.versionCode > (Number(vCfg.versionCode) || 0);
 
-  const version = vCfg.latestVersion || "1.0.20";
-  const versionCode = vCfg.versionCode || 10020;
-  const releaseTitle = `OmniSaver v${version} - Lakho's Team Official Release`;
-  const releaseDate = new Date().toISOString().split("T")[0];
-  const fileSize = "35.3 MB";
-  const fileSizeBytes = 37072550;
-  const changelog = vCfg.releaseNotes || [
-    `OmniSaver v${version} Luxury Edition by Lakho's Team`,
-    "Luxury Obsidian Gold PRO Header Badge with metallic VIP styling",
-    "Crisp Vector Iconography across all screens (zero Unicode emojis)",
-    "Secure In-App TID Activation with 24-hour instant grace period",
-    "Real-Time Dual-Host Telemetry & Active Device Tracking (Cloudflare D1)",
-    "Enhanced In-App Browser & Instagram Private Reel Interceptor",
-    "Optimized Pro Comparison Table formatting & PRO BOOST card design",
-  ];
+  const version = bundledIsNewer
+    ? BUNDLED_RELEASE_MANIFEST.version
+    : vCfg.latestVersion || BUNDLED_RELEASE_MANIFEST.version;
+  const versionCode = bundledIsNewer
+    ? BUNDLED_RELEASE_MANIFEST.versionCode
+    : Number(vCfg.versionCode) || BUNDLED_RELEASE_MANIFEST.versionCode;
+  const changelog = bundledIsNewer
+    ? [...BUNDLED_RELEASE_MANIFEST.changelog]
+    : Array.isArray(vCfg.releaseNotes) && vCfg.releaseNotes.length > 0
+      ? vCfg.releaseNotes
+      : [...BUNDLED_RELEASE_MANIFEST.changelog];
 
   return NextResponse.json(
     {
       version,
       versionCode,
-      releaseTitle,
-      releaseDate,
-      fileSize,
-      fileSizeBytes,
+      releaseTitle: `OmniSaver v${version} - Lakho's Team Official Release`,
+      releaseDate: bundledIsNewer
+        ? BUNDLED_RELEASE_MANIFEST.releaseDate
+        : new Date().toISOString().split("T")[0],
       mandatory: vCfg.forceUpdate || false,
-      downloadUrl: vCfg.apkDownloadUrl || "https://looknow.cyou/api/download/apk",
+      downloadUrl:
+        vCfg.apkDownloadUrl || BUNDLED_RELEASE_MANIFEST.downloadUrl,
       changelog,
     },
     {
