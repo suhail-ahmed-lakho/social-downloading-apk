@@ -168,7 +168,10 @@ export const REAL_AD_UNIT_IDS = {
  * without invalid traffic on the real account.
  */
 export function isTestAdMode(): boolean {
+  // TEST BUILD ONLY (admob-test-fix): force Google TestIds until the SDK is
+  // verified crash-free on a real device. Remove this line before release.
   return (
+    true ||
     __DEV__ ||
     process.env.EXPO_PUBLIC_ADS_TEST_MODE === 'true' ||
     remoteAdConfig()?.useTestAds === true
