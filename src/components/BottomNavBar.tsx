@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { COLORS, RADIUS, SPACING } from '../theme/colors';
 
-export type AppTab = 'download' | 'queue' | 'history' | 'alerts';
+export type AppTab = 'download' | 'queue' | 'history' | 'rewards' | 'alerts';
 
 interface BottomNavBarProps {
   activeTab: AppTab;
@@ -59,6 +59,12 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
       activeIcon: 'folder-open',
       badgeCount: historyCount,
       badgeTone: 'neutral',
+    },
+    {
+      key: 'rewards',
+      label: 'Rewards',
+      icon: 'gift-outline',
+      activeIcon: 'gift',
     },
     {
       key: 'alerts',

@@ -50,6 +50,14 @@ export interface RemoteAdConfig {
   interstitialEnabled: boolean;
   rewardedEnabled: boolean;
   interstitialInterval: number;
+  /** Free downloads unlocked per rewarded ad (default 3). */
+  downloadsPerRewardedAd?: number;
+  /** Real AdMob unit IDs; until set, Google test ads are shown. */
+  admobBannerId?: string;
+  admobInterstitialId?: string;
+  admobRewardedId?: string;
+  /** Force Google test ads in production (placement/skip/mute checks). */
+  useTestAds?: boolean;
 }
 
 export interface RemoteVersionConfig {

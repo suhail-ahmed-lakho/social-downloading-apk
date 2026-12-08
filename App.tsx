@@ -29,6 +29,8 @@ import { AlertsScreen } from './src/components/AlertsScreen';
 import { OpeningSplashScreen } from './src/components/OpeningSplashScreen';
 import { UpdateModal } from './src/components/UpdateModal';
 import { AdBannerSlot } from './src/components/AdBannerSlot';
+import { RewardCenterScreen } from './src/components/RewardCenterScreen';
+import { ensureDownloadCredit, initializeAdManager } from './src/services/ads/adManager';
 import { SkeletonLines } from './src/components/ui';
 import { ProUpgradeModal } from './src/components/ProUpgradeModal';
 import { useProStore, syncLicenseWithBackend } from './src/store/useProStore';
@@ -196,6 +198,7 @@ function AppContent() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadHistory();
     void checkClipboard();
+    void initializeAdManager();
 
     const unsubCompleted = subscribeDownloadCompleted((savedItem) => {
       setHistoryItems((prev) => [
@@ -330,6 +333,11 @@ function AppContent() {
 
   const handleDownload = async (option: QualityOption) => {
     if (!currentMedia) return;
+
+    // Free model: 3 downloads, then a rewarded ad unlocks 3 more.
+    // Pro is unlimited and ad-free.
+    const hasCredit = await ensureDownloadCredit(() => setShowProUpgradeModal(true));
+    if (!hasCredit) return;
 
     try {
       if (notificationState.permissionStatus === 'undetermined') {
@@ -786,6 +794,8 @@ function AppContent() {
             onGoToHome={() => setActiveTab('download')}
             onOpenSaved={() => setActiveTab('history')}
           />
+        ) : activeTab === 'rewards' ? (
+          <RewardCenterScreen onOpenProUpgrade={() => setShowProUpgradeModal(true)} />
         ) : activeTab === 'alerts' ? (
           <AlertsScreen notificationState={notificationState} />
         ) : (

@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, StyleProp, ViewStyle, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SPACING } from '../theme/colors';
 import { useProStore } from '../store/useProStore';
 import { getCachedRemoteConfig } from '../services/api/backendClient';
+import { getAdsSdk, getAdUnitId } from '../services/ads/adManager';
 
 interface AdBannerSlotProps {
   placement: 'home' | 'saved' | 'preview';
@@ -13,12 +14,13 @@ interface AdBannerSlotProps {
 }
 
 /**
- * Premium Pro upsell card. Deliberately calm and product-like: one gold
- * crown mark, clear benefit copy, and a single quiet call to action.
- * No flashing badges or "VIP PASS" style labels.
+ * AdMob banner (Google test ad until a real unit ID arrives via remote
+ * config) above the calm Pro upsell card. On web / Expo Go the native SDK
+ * is absent, so only the Pro card renders. Pro users see neither.
  */
 export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({ placement, style, onPress }) => {
   const pro = useProStore();
+  const [bannerFailed, setBannerFailed] = useState(false);
 
   if (!pro.initialized || pro.isPro) {
     return null;
@@ -29,9 +31,25 @@ export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({ placement, style, on
     return null;
   }
 
+  const sdk = getAdsSdk();
+  const bannerUnitId = bannerFailed ? null : getAdUnitId('banner');
+  const BannerAd = sdk?.BannerAd;
+  const bannerSize = sdk?.BannerAdSize.ANCHORED_ADAPTIVE_BANNER;
+
   return (
+    <View style={style}>
+      {BannerAd && bannerUnitId && bannerSize ? (
+        <View style={styles.bannerWrap} testID={`ad-banner-${placement}`}>
+          <BannerAd
+            unitId={bannerUnitId}
+            size={bannerSize}
+            requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+            onAdFailedToLoad={() => setBannerFailed(true)}
+          />
+        </View>
+      ) : null}
     <Pressable
-      style={({ pressed }) => [styles.container, pressed && styles.containerPressed, style]}
+      style={({ pressed }) => [styles.container, pressed && styles.containerPressed]}
       testID={`ad-slot-${placement}`}
       onPress={onPress}
       accessibilityRole="button"
@@ -69,10 +87,16 @@ export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({ placement, style, on
         </View>
       </LinearGradient>
     </Pressable>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
+  bannerWrap: {
+    alignItems: 'center',
+    marginTop: SPACING.sm,
+    overflow: 'hidden',
+  },
   container: {
     marginVertical: SPACING.sm,
     marginHorizontal: SPACING.xl,
