@@ -184,7 +184,9 @@ function remoteAdConfig() {
 
 export function downloadsPerAd(): number {
   const cfg = remoteAdConfig();
-  const raw = cfg?.downloadsPerRewardedAd ?? cfg?.interstitialInterval;
+  // interstitialInterval controls interstitial frequency only; it must never
+  // change the rewarded-credit amount (Suhail's model is +3 by default).
+  const raw = cfg?.downloadsPerRewardedAd;
   const n =
     typeof raw === 'number' && Number.isFinite(raw) ? Math.floor(raw) : DEFAULT_DOWNLOADS_PER_AD;
   return Math.min(20, Math.max(1, n));
@@ -584,28 +586,85 @@ export function getRewardLedgerStatus(): {
 
 type FullscreenOutcome = 'rewarded' | 'closed' | 'unavailable';
 
+// Actual native SDK initialization, tracked separately from ledger/config
+// initialization. initializeAdManager() resolving must never be treated as
+// proof that sdk.default().initialize() has finished: fullscreen ads loaded
+// before that point can silently fail, and a Pro session at startup must not
+// permanently skip initialization after the user logs out of Pro.
+let sdkInitPromise: Promise<boolean> | null = null;
+let sdkInitialized = false;
+let deferredSdkInitScheduled = false;
+let deferredSdkInitAttempted = false;
+
+async function ensureAdsSdkInitialized(): Promise<boolean> {
+  if (sdkInitialized) return true;
+  if (sdkInitPromise) return sdkInitPromise;
+  const sdk = getAdsSdk();
+  if (!sdk || !adsGloballyEnabled()) return false;
+  sdkInitPromise = (async () => {
+    try {
+      await Promise.race([
+        sdk.default().initialize(),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('AdMob SDK initialization timed out')), AD_LOAD_TIMEOUT_MS)
+        ),
+      ]);
+      sdkInitialized = true;
+      adState.isAdSdkInitialized = true;
+      emitState();
+      if (!serverSyncAttempted) {
+        serverSyncAttempted = true;
+        void syncRewardWallet();
+      }
+      return true;
+    } catch {
+      // Clear the cached attempt so the next tap/mount can retry instead of
+      // being stuck with a permanently rejected/failed initialization.
+      sdkInitialized = false;
+      adState.isAdSdkInitialized = false;
+      emitState();
+      return false;
+    } finally {
+      sdkInitPromise = null;
+    }
+  })();
+  return sdkInitPromise;
+}
+
 let interstitialAd: ReturnType<GoogleMobileAdsModule['InterstitialAd']['createForAdRequest']> | null = null;
 let interstitialLoaded = false;
+let interstitialLoadStartedAt = 0;
 let rewardedAd: ReturnType<GoogleMobileAdsModule['RewardedAd']['createForAdRequest']> | null = null;
 let rewardedLoaded = false;
+let rewardedLoadStartedAt = 0;
 
 function preloadInterstitial(): void {
   const sdk = getAdsSdk();
   const unitId = getAdUnitId('interstitial');
-  if (!sdk || !unitId || interstitialAd) return;
+  if (!sdk || !unitId || !sdkInitialized || getIsPro() || !adsGloballyEnabled()) return;
+  if (interstitialAd) {
+    // Discard a stale, never-loaded request so a later tap can retry fresh.
+    if (interstitialLoaded || Date.now() - interstitialLoadStartedAt < AD_LOAD_TIMEOUT_MS) return;
+    interstitialAd = null;
+    interstitialLoaded = false;
+  }
   try {
     const ad = sdk.InterstitialAd.createForAdRequest(unitId, {
       requestNonPersonalizedAdsOnly: true,
     });
     interstitialAd = ad;
+    interstitialLoaded = false;
+    interstitialLoadStartedAt = Date.now();
     ad.addAdEventListener(sdk.AdEventType.LOADED, () => {
-      interstitialLoaded = true;
+      if (interstitialAd === ad) interstitialLoaded = true;
     });
     ad.addAdEventListener(sdk.AdEventType.ERROR, () => {
+      if (interstitialAd !== ad) return;
       interstitialLoaded = false;
       interstitialAd = null;
     });
     ad.addAdEventListener(sdk.AdEventType.CLOSED, () => {
+      if (interstitialAd !== ad) return;
       interstitialLoaded = false;
       interstitialAd = null;
       preloadInterstitial();
@@ -620,20 +679,29 @@ function preloadInterstitial(): void {
 function preloadRewarded(): void {
   const sdk = getAdsSdk();
   const unitId = getAdUnitId('rewarded');
-  if (!sdk || !unitId || rewardedAd) return;
+  if (!sdk || !unitId || !sdkInitialized || getIsPro() || !adsGloballyEnabled()) return;
+  if (rewardedAd) {
+    if (rewardedLoaded || Date.now() - rewardedLoadStartedAt < AD_LOAD_TIMEOUT_MS) return;
+    rewardedAd = null;
+    rewardedLoaded = false;
+  }
   try {
     const ad = sdk.RewardedAd.createForAdRequest(unitId, {
       requestNonPersonalizedAdsOnly: true,
     });
     rewardedAd = ad;
+    rewardedLoaded = false;
+    rewardedLoadStartedAt = Date.now();
     ad.addAdEventListener(sdk.RewardedAdEventType.LOADED, () => {
-      rewardedLoaded = true;
+      if (rewardedAd === ad) rewardedLoaded = true;
     });
     ad.addAdEventListener(sdk.AdEventType.ERROR, () => {
+      if (rewardedAd !== ad) return;
       rewardedLoaded = false;
       rewardedAd = null;
     });
     ad.addAdEventListener(sdk.AdEventType.CLOSED, () => {
+      if (rewardedAd !== ad) return;
       rewardedLoaded = false;
       rewardedAd = null;
       preloadRewarded();
@@ -645,9 +713,9 @@ function preloadRewarded(): void {
   }
 }
 
-async function waitForLoad(isLoaded: () => boolean): Promise<boolean> {
+async function waitForLoad(isLoaded: () => boolean, stillPending: () => boolean): Promise<boolean> {
   const deadline = Date.now() + AD_LOAD_TIMEOUT_MS;
-  while (!isLoaded() && Date.now() < deadline) {
+  while (!isLoaded() && stillPending() && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   return isLoaded();
@@ -660,8 +728,18 @@ export async function showInterstitialIfReady(): Promise<boolean> {
   if (Date.now() - adState.lastInterstitialShownAt < INTERSTITIAL_MIN_COOLDOWN_MS) return false;
 
   await initializeAdManager();
+  if (!(await ensureAdsSdkInitialized())) return false;
   preloadInterstitial();
-  if (!interstitialAd || !(await waitForLoad(() => interstitialLoaded))) return false;
+  if (
+    !interstitialAd ||
+    !(await waitForLoad(
+      () => interstitialLoaded,
+      () => interstitialAd !== null
+    )) ||
+    !interstitialAd
+  ) {
+    return false;
+  }
 
   const ad = interstitialAd;
   const sdk = getAdsSdk();
@@ -674,10 +752,22 @@ export async function showInterstitialIfReady(): Promise<boolean> {
       resolve(shown);
     };
     ad.addAdEventListener(sdk.AdEventType.CLOSED, () => finish(true));
-    ad.addAdEventListener(sdk.AdEventType.ERROR, () => finish(false));
+    ad.addAdEventListener(sdk.AdEventType.ERROR, () => {
+      if (interstitialAd === ad) {
+        interstitialAd = null;
+        interstitialLoaded = false;
+      }
+      finish(false);
+    });
     adState.lastInterstitialShownAt = Date.now();
     emitState();
-    ad.show().catch(() => finish(false));
+    ad.show().catch(() => {
+      if (interstitialAd === ad) {
+        interstitialAd = null;
+        interstitialLoaded = false;
+      }
+      finish(false);
+    });
   });
 }
 
@@ -694,9 +784,18 @@ async function showRewardedAd(): Promise<FullscreenOutcome> {
   }
   await initializeAdManager();
   const sdk = getAdsSdk();
-  if (!sdk) return 'unavailable';
+  if (!sdk || !(await ensureAdsSdkInitialized())) return 'unavailable';
   preloadRewarded();
-  if (!rewardedAd || !(await waitForLoad(() => rewardedLoaded))) return 'unavailable';
+  if (
+    !rewardedAd ||
+    !(await waitForLoad(
+      () => rewardedLoaded,
+      () => rewardedAd !== null
+    )) ||
+    !rewardedAd
+  ) {
+    return 'unavailable';
+  }
 
   const ad = rewardedAd;
   return new Promise<FullscreenOutcome>((resolve) => {
@@ -711,10 +810,20 @@ async function showRewardedAd(): Promise<FullscreenOutcome> {
       earned = true;
     });
     ad.addAdEventListener(sdk.AdEventType.CLOSED, () => finish(earned ? 'rewarded' : 'closed'));
-    ad.addAdEventListener(sdk.AdEventType.ERROR, () =>
-      finish(earned ? 'rewarded' : 'unavailable')
-    );
-    ad.show().catch(() => finish(earned ? 'rewarded' : 'unavailable'));
+    ad.addAdEventListener(sdk.AdEventType.ERROR, () => {
+      if (rewardedAd === ad) {
+        rewardedAd = null;
+        rewardedLoaded = false;
+      }
+      finish(earned ? 'rewarded' : 'unavailable');
+    });
+    ad.show().catch(() => {
+      if (rewardedAd === ad) {
+        rewardedAd = null;
+        rewardedLoaded = false;
+      }
+      finish(earned ? 'rewarded' : 'unavailable');
+    });
   });
 }
 
@@ -811,29 +920,34 @@ export async function ensureDownloadCredit(onGoPro?: () => void): Promise<boolea
 let initPromise: Promise<void> | null = null;
 
 export function initializeAdManager(): Promise<void> {
-  if (initPromise) return initPromise;
+  if (initPromise) {
+    // After the deferred startup attempt, a later mount (e.g. Reward Center
+    // after Pro logout) must be able to initialize the SDK on demand instead
+    // of being stuck with the startup Pro-state decision for the session.
+    if (deferredSdkInitAttempted && !sdkInitialized && !getIsPro() && adsGloballyEnabled()) {
+      void ensureAdsSdkInitialized();
+    }
+    return initPromise;
+  }
   initPromise = (async () => {
     await loadCredits();
 
     // Ads must never block or crash app launch (v1.0.24 startup crash):
-    // SDK init is deferred well past first paint, fully guarded, and
-    // fullscreen ads preload only on demand, never at startup.
-    setTimeout(() => {
-      void (async () => {
-        try {
-          const sdk = getAdsSdk();
-          if (sdk && adsGloballyEnabled() && !getIsPro()) {
-            await sdk.default().initialize();
-          }
-        } catch {}
-        adState.isAdSdkInitialized = true;
-        emitState();
-        if (!serverSyncAttempted) {
+    // SDK init is deferred well past first paint and fully guarded. But
+    // isAdSdkInitialized is set only after initialize() actually succeeds,
+    // and fullscreen paths await ensureAdsSdkInitialized() directly.
+    if (!deferredSdkInitScheduled) {
+      deferredSdkInitScheduled = true;
+      setTimeout(() => {
+        deferredSdkInitAttempted = true;
+        if (!getIsPro() && adsGloballyEnabled()) {
+          void ensureAdsSdkInitialized();
+        } else if (!serverSyncAttempted) {
           serverSyncAttempted = true;
           void syncRewardWallet();
         }
-      })();
-    }, 5000);
+      }, 5000);
+    }
     emitState();
   })();
   return initPromise;
