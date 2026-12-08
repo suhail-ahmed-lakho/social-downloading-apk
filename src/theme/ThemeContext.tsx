@@ -57,9 +57,12 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   return (
     <ThemeContext.Provider value={{ mode, isLight: mode === 'light', setMode, toggleMode }}>
-      {/* Remount the whole tree on theme change so every StyleSheet and
-          inline color repaints with the new palette. */}
-      <React.Fragment key={mode}>{children}</React.Fragment>
+      {/* No remount on theme change: setMode() first rebuilds every
+          registered StyleSheet via applyThemeColors(), then this context
+          update re-renders AppContent (a useTheme consumer) and its whole
+          subtree in place. Tab, open modal and scroll state are preserved,
+          so switching themes on the profile screen stays on that screen. */}
+      {children}
     </ThemeContext.Provider>
   );
 };
