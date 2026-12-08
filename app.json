@@ -76,7 +76,17 @@
       "expo-font",
       "expo-sharing",
       "expo-status-bar",
-      "expo-updates"
+      "expo-updates",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-7274527069592328~9508983370",
+          "iosAppId": "ca-app-pub-3940256099942544~1458002511",
+          "delayAppMeasurementInit": true,
+          "optimizeInitialization": false,
+          "optimizeAdLoading": false
+        }
+      ]
     ],
     "web": {
       "favicon": "./assets/favicon.png"
@@ -87,7 +97,7 @@
       }
     },
     "backgroundColor": "#0A0A0A",
-    "runtimeVersion": "omnisaver-native-1",
+    "runtimeVersion": "omnisaver-native-2-admob-test",
     "updates": {
       "url": "https://looknow.cyou/api/ota/manifest",
       "enabled": true,
