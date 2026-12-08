@@ -10,7 +10,10 @@ export const BACKEND_BASE_URL = PRIMARY_BACKEND_URL;
 async function fetchBackendWithFallback(
   path: string,
   options: RequestInit,
-  timeoutMs = 6000
+  timeoutMs = 6000,
+  // New endpoints may exist on only one host until both are deployed;
+  // reward-wallet calls opt into trying the fallback host on 404 too.
+  retryOn404 = false
 ): Promise<Response> {
   const hosts = [PRIMARY_BACKEND_URL, FALLBACK_BACKEND_URL];
   let lastError: any = null;
@@ -23,7 +26,7 @@ async function fetchBackendWithFallback(
         ...options,
         signal: controller.signal,
       });
-      if (res.status < 500) {
+      if (res.status < 500 && !(retryOn404 && res.status === 404)) {
         return res;
       }
       lastError = new Error(`Server returned ${res.status}`);
@@ -287,4 +290,221 @@ export async function fetchDeviceLicenseStatus(deviceId: string): Promise<Device
     }
   } catch {}
   return null;
+}
+
+// ──────────────────────────────────────────
+// Server reward wallet (phase 1: opportunistic, fail-soft)
+// ──────────────────────────────────────────
+// The server wallet (website repo app/lib/rewardWallet.ts) is authoritative
+// for events it accepts, but the app must keep working offline and before
+// the endpoints are deployed, so every call here fails soft and downloads
+// never depend on it. Identity is a high-entropy install ID plus a random
+// device secret generated on-device (no embedded/shared secret); the server
+// stores only a hash of the secret and issues a short-lived HMAC token
+// bound to the install ID. The legacy OMNI-XXXX-XXXX device ID is sent only
+// as a label — it is low-entropy and shared via telemetry, so it must never
+// be treated as a credential.
+
+const REWARD_INSTALL_ID_KEY = '@omnisaver_reward_install_id_v1';
+const REWARD_DEVICE_SECRET_KEY = '@omnisaver_reward_device_secret_v1';
+const REWARD_WALLET_TOKEN_KEY = '@omnisaver_reward_wallet_token_v1';
+
+export interface ServerRewardWallet {
+  installId: string;
+  credits: number;
+  points: number;
+  seq: number;
+  maxCredits: number;
+  maxPoints: number;
+  lastCheckInDay: string | null;
+  migrated: boolean;
+  updatedAt: number;
+}
+
+export interface RewardWalletEventResult {
+  ok: boolean;
+  duplicate?: boolean;
+  wallet?: ServerRewardWallet;
+  error?: string;
+  code?: string;
+  nextAllowedAt?: number | null;
+}
+
+function randomHex(bytes: number): string {
+  const out: string[] = [];
+  try {
+    const buf = new Uint8Array(bytes);
+    const cryptoObj: any = (globalThis as any).crypto;
+    if (cryptoObj?.getRandomValues) {
+      cryptoObj.getRandomValues(buf);
+      buf.forEach((b) => out.push(b.toString(16).padStart(2, '0')));
+      return out.join('');
+    }
+  } catch {}
+  // Hermes may not expose WebCrypto; Math.random is weaker, which is one
+  // reason server-side rate limits/caps matter. Never use this for money.
+  for (let i = 0; i < bytes; i++) {
+    out.push(Math.floor(Math.random() * 256).toString(16).padStart(2, '0'));
+  }
+  return out.join('');
+}
+
+let rewardCredentialsCache: { installId: string; deviceSecret: string } | null = null;
+
+export async function getOrCreateRewardCredentials(): Promise<{
+  installId: string;
+  deviceSecret: string;
+}> {
+  if (rewardCredentialsCache) return rewardCredentialsCache;
+  try {
+    const [installId, deviceSecret] = await Promise.all([
+      AsyncStorage.getItem(REWARD_INSTALL_ID_KEY),
+      AsyncStorage.getItem(REWARD_DEVICE_SECRET_KEY),
+    ]);
+    if (installId && deviceSecret) {
+      rewardCredentialsCache = { installId, deviceSecret };
+      return rewardCredentialsCache;
+    }
+    const created = {
+      installId: installId || `inst_${randomHex(16)}`,
+      deviceSecret: deviceSecret || randomHex(32),
+    };
+    await AsyncStorage.multiSet([
+      [REWARD_INSTALL_ID_KEY, created.installId],
+      [REWARD_DEVICE_SECRET_KEY, created.deviceSecret],
+    ]);
+    rewardCredentialsCache = created;
+    return created;
+  } catch {
+    // Storage failure: ephemeral credentials; server wallet just won't
+    // persist across launches. Local ledger/downloads are unaffected.
+    rewardCredentialsCache = {
+      installId: `inst_${randomHex(16)}`,
+      deviceSecret: randomHex(32),
+    };
+    return rewardCredentialsCache;
+  }
+}
+
+async function storeRewardWalletToken(token: string | null): Promise<void> {
+  try {
+    if (token) await AsyncStorage.setItem(REWARD_WALLET_TOKEN_KEY, token);
+    else await AsyncStorage.removeItem(REWARD_WALLET_TOKEN_KEY);
+  } catch {}
+}
+
+async function getStoredRewardWalletToken(): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(REWARD_WALLET_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Register (or re-authenticate) this install and cache the wallet token. */
+export async function registerRewardWallet(): Promise<{
+  wallet: ServerRewardWallet;
+  token: string;
+} | null> {
+  try {
+    const { installId, deviceSecret } = await getOrCreateRewardCredentials();
+    const legacyDeviceId = await getOrCreateUserId().catch(() => undefined);
+    const res = await fetchBackendWithFallback(
+      '/api/app/rewards/register',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ installId, deviceSecret, legacyDeviceId }),
+      },
+      6000,
+      true
+    );
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    if (!data?.token || !data?.wallet) return null;
+    await storeRewardWalletToken(data.token);
+    return { wallet: data.wallet as ServerRewardWallet, token: data.token };
+  } catch {
+    return null;
+  }
+}
+
+async function rewardWalletRequest(
+  path: string,
+  options: RequestInit
+): Promise<Response | null> {
+  try {
+    let token = await getStoredRewardWalletToken();
+    if (!token) {
+      const registered = await registerRewardWallet();
+      token = registered?.token ?? null;
+      if (!token) return null;
+    }
+    const doFetch = (bearer: string) =>
+      fetchBackendWithFallback(
+        path,
+        {
+          ...options,
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            Authorization: `Bearer ${bearer}`,
+            ...(options.headers || {}),
+          },
+        },
+        6000,
+        true
+      );
+    let res = await doFetch(token);
+    if (res.status === 401) {
+      // Token expired/revoked: re-register once. Event posts carry an
+      // idempotency key, so this retry can never double-grant.
+      await storeRewardWalletToken(null);
+      const registered = await registerRewardWallet();
+      if (!registered) return res;
+      res = await doFetch(registered.token);
+    }
+    return res;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchRewardWallet(): Promise<ServerRewardWallet | null> {
+  const res = await rewardWalletRequest('/api/app/rewards/wallet', { method: 'GET' });
+  if (!res?.ok) return null;
+  const data = await res.json().catch(() => null);
+  return (data?.wallet as ServerRewardWallet) ?? null;
+}
+
+/**
+ * Post a server-authoritative reward event. Only check-in, points redeem
+ * and the one-time migration claim are accepted from the client; rewarded-ad
+ * grants require AdMob SSV on the server and are rejected here by design.
+ */
+export async function postRewardWalletEvent(params: {
+  type: 'daily_checkin' | 'points_redeem' | 'migration_claim';
+  idempotencyKey: string;
+  claimedCredits?: number;
+  claimedPoints?: number;
+}): Promise<RewardWalletEventResult> {
+  const res = await rewardWalletRequest('/api/app/rewards/events', {
+    method: 'POST',
+    body: JSON.stringify(params),
+  });
+  if (!res) return { ok: false, error: 'NETWORK_OFFLINE' };
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return {
+      ok: false,
+      error: data?.error || `Server returned ${res.status}`,
+      code: data?.code,
+      nextAllowedAt: data?.nextAllowedAt ?? null,
+    };
+  }
+  return {
+    ok: true,
+    duplicate: Boolean(data?.duplicate),
+    wallet: data?.wallet as ServerRewardWallet | undefined,
+  };
 }
