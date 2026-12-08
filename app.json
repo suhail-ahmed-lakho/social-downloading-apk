@@ -2,7 +2,7 @@
   "expo": {
     "name": "OmniSaver",
     "slug": "media-downloader",
-    "version": "1.0.26",
+    "version": "1.0.27",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -34,7 +34,7 @@
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
       "predictiveBackGestureEnabled": false,
-      "versionCode": 10026
+      "versionCode": 10027
     },
     "plugins": [
       [
@@ -75,17 +75,7 @@
       "@kesha-antonov/react-native-background-downloader",
       "expo-font",
       "expo-sharing",
-      "expo-status-bar",
-      [
-        "react-native-google-mobile-ads",
-        {
-          "androidAppId": "ca-app-pub-7274527069592328~9508983370",
-          "iosAppId": "ca-app-pub-3940256099942544~1458002511",
-          "delayAppMeasurementInit": true,
-          "optimizeInitialization": false,
-          "optimizeAdLoading": false
-        }
-      ]
+      "expo-status-bar"
     ],
     "web": {
       "favicon": "./assets/favicon.png"
