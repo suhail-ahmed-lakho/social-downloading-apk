@@ -1,0 +1,85 @@
+name: Build AdMob Test APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-test:
+    name: Build AdMob Test APK
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck and lint
+        run: npm run check
+
+      - name: Prebuild Android Project
+        run: npx expo prebuild --platform android --clean
+
+      - name: Configure Fast Gradle Mirror
+        run: |
+          sed -i -E 's|https\://services\.gradle\.org/distributions/gradle-(.+)-bin\.zip|https\://github.com/gradle/gradle-distributions/releases/download/v\1/gradle-\1-bin.zip|' android/gradle/wrapper/gradle-wrapper.properties
+          cat android/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Release APK with Gradle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Sign and Verify Test APK
+        run: |
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK_PATH"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -name zipalign | sort -V | tail -n 1)
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > release.keystore
+          fi
+          if ! "$ZIPALIGN" -c 4 "$APK_PATH"; then
+            mv "$APK_PATH" "${APK_PATH}.unaligned"
+            "$ZIPALIGN" -f -p 4 "${APK_PATH}.unaligned" "$APK_PATH"
+            rm -f "${APK_PATH}.unaligned"
+          fi
+          "$APKSIGNER" sign \
+            --ks release.keystore \
+            --ks-pass pass:omnisaver123 \
+            --ks-key-alias omnisaver \
+            --key-pass pass:omnisaver123 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            "$APK_PATH"
+          "$APKSIGNER" verify --verbose --print-certs "$APK_PATH"
+          mkdir -p build-output
+          cp "$APK_PATH" build-output/OmniSaver-AdMob-Test.apk
+          ls -lh build-output
+
+      - name: Upload Test APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OmniSaver-AdMob-Test
+          path: build-output/OmniSaver-AdMob-Test.apk
+          if-no-files-found: error
