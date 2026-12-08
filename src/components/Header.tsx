@@ -48,7 +48,7 @@ export const Header: React.FC<HeaderProps> = ({
           </Text>
           {!isCompact ? (
             <Text style={styles.subtitle} numberOfLines={1}>
-              Video & audio downloader
+              Video & audio downloader • OTA
             </Text>
           ) : null}
         </View>

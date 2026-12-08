@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -16,6 +16,7 @@ import { UpdateCheckResult } from '../services/update/updateChecker';
 import {
   ApkDownloadProgress,
   downloadApkUpdate,
+  getApkResumeProgress,
   getCachedApk,
   installApk,
 } from '../services/update/apkUpdater';
@@ -52,6 +53,20 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   );
   const effectivePhase = phase === 'idle' && cachedFile ? 'ready' : phase;
 
+  // Restore progress from an interrupted/background attempt on reopen.
+  useEffect(() => {
+    if (!visible || !updateInfo?.downloadUrl || cachedFile) return;
+    let cancelled = false;
+    void getApkResumeProgress({
+      version: updateInfo.latestVersion,
+      downloadUrl: updateInfo.downloadUrl,
+      expectedBytes: updateInfo.fileSizeBytes,
+    }).then((restored) => {
+      if (!cancelled && restored) setProgress(restored);
+    });
+    return () => { cancelled = true; };
+  }, [visible, updateInfo, cachedFile]);
+
   if (!updateInfo) return null;
 
   const handleInstall = async () => {
@@ -59,7 +74,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     if (!file || busyRef.current) return;
     busyRef.current = true;
     try {
-      await installApk(file);
+      await installApk(file, updateInfo.fileSizeBytes);
     } catch (err: any) {
       showAppAlert('Install Failed', err?.message || 'Could not open the package installer.');
     } finally {
@@ -193,7 +208,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
 
           {/* Action Buttons */}
           <View style={styles.actionColumn}>
-            {effectivePhase === 'downloading' && progress ? (
+            {(effectivePhase === 'downloading' || progress) && progress ? (
               <View style={styles.progressBox} testID="update-progress">
                 <View style={styles.progressTrack}>
                   <View style={[styles.progressFill, { width: `${progress.percent}%` }]} />
@@ -237,7 +252,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                   : effectivePhase === 'ready'
                     ? 'Install Update'
                     : effectivePhase === 'error'
-                      ? 'Retry Download (Resumes)'
+                      ? 'Resume Download'
                       : `Update Now${updateInfo.fileSize ? ` (${updateInfo.fileSize})` : ''}`}
               </Text>
             </Pressable>

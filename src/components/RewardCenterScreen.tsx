@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -10,13 +10,55 @@ import {
   POINTS_PER_REWARDED_AD,
   POINTS_REDEEM_COST,
   DAILY_CHECKIN_CREDITS,
+  REWARDED_GRANT_COOLDOWN_MS,
   useAdManager,
+  type WatchAdForCreditsResult,
 } from '../services/ads/adManager';
 import { showAppAlert } from './AppAlert';
 import { AdBannerSlot } from './AdBannerSlot';
 
 interface RewardCenterScreenProps {
   onOpenProUpgrade: () => void;
+}
+
+function showWatchAdResult(result: WatchAdForCreditsResult): void {
+  switch (result.status) {
+    case 'success':
+    case 'pro':
+      return;
+    case 'closed_early':
+      showAppAlert(
+        'Ad not finished',
+        'The ad was closed before the reward, so no credits were added. You can try again anytime.'
+      );
+      return;
+    case 'reward_cooldown': {
+      const seconds = Math.max(1, result.retryAfterSeconds);
+      showAppAlert(
+        'Reward already added',
+        `Your previous reward is in your balance. The next rewarded ad will be available in ${seconds} second${seconds === 1 ? '' : 's'}.`
+      );
+      return;
+    }
+    case 'daily_cap':
+      showAppAlert(
+        'Daily reward limit reached',
+        'You have earned the maximum rewarded-ad credits for today. Come back tomorrow for more.'
+      );
+      return;
+    case 'balance_cap':
+      showAppAlert(
+        'Credit balance full',
+        `Your download-credit balance is already at the maximum of ${result.maxDownloadCredits}. Use some credits before earning more.`
+      );
+      return;
+    case 'not_applied':
+      showAppAlert(
+        'Reward not added',
+        'We could not add the reward this time. Please try again in a moment.'
+      );
+      return;
+  }
 }
 
 /**
@@ -29,8 +71,21 @@ export const RewardCenterScreen: React.FC<RewardCenterScreenProps> = ({ onOpenPr
   const pro = useProStore();
   const ads = useAdManager();
   const [busy, setBusy] = useState<'ad' | 'checkin' | 'redeem' | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const perAd = downloadsPerAd();
+  const cooldownRemainingMs =
+    ads.nextRewardGrantAt !== null && ads.nextRewardGrantAt > nowMs
+      ? Math.min(REWARDED_GRANT_COOLDOWN_MS, ads.nextRewardGrantAt - nowMs)
+      : 0;
+  const cooldownRemainingSeconds = Math.ceil(cooldownRemainingMs / 1000);
+  const rewardCooldownActive = cooldownRemainingMs > 0;
+
+  useEffect(() => {
+    if (!rewardCooldownActive) return;
+    const timer = setInterval(() => setNowMs(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [rewardCooldownActive, ads.nextRewardGrantAt]);
   const progressToRedeem = Math.min(1, ads.pointsBalance / POINTS_REDEEM_COST);
   const creditsProgress = Math.min(1, ads.downloadCredits / Math.max(1, perAd));
   const pointsNeeded = Math.max(0, POINTS_REDEEM_COST - ads.pointsBalance);
@@ -40,16 +95,12 @@ export const RewardCenterScreen: React.FC<RewardCenterScreenProps> = ({ onOpenPr
   );
 
   const handleWatchAd = async () => {
-    if (busy) return;
+    if (busy || rewardCooldownActive) return;
     setBusy('ad');
     try {
-      const granted = await ads.watchAdForCredits();
-      if (!granted) {
-        showAppAlert(
-          'Ad not finished',
-          'The ad was closed before the reward, so no credits were added. You can try again anytime.'
-        );
-      }
+      const result = await ads.watchAdForCredits();
+      setNowMs(Date.now());
+      showWatchAdResult(result);
     } finally {
       setBusy(null);
     }
@@ -167,10 +218,17 @@ export const RewardCenterScreen: React.FC<RewardCenterScreenProps> = ({ onOpenPr
       <Pressable
         style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
         onPress={() => void handleWatchAd()}
-        disabled={busy !== null || pro.isPro}
+        disabled={busy !== null || pro.isPro || rewardCooldownActive}
         accessibilityRole="button"
-        accessibilityLabel={`Earn ${perAd} download credits`}
-        accessibilityState={{ disabled: busy !== null || pro.isPro, busy: busy === 'ad' }}
+        accessibilityLabel={
+          rewardCooldownActive
+            ? `Next rewarded ad available in ${cooldownRemainingSeconds} seconds`
+            : `Earn ${perAd} download credits`
+        }
+        accessibilityState={{
+          disabled: busy !== null || pro.isPro || rewardCooldownActive,
+          busy: busy === 'ad',
+        }}
         testID="reward-watch-ad"
       >
         <LinearGradient
@@ -183,11 +241,21 @@ export const RewardCenterScreen: React.FC<RewardCenterScreenProps> = ({ onOpenPr
             <ActivityIndicator color="#FFFFFF" />
           ) : (
             <>
-              <Ionicons name="play-circle" size={22} color="#FFFFFF" />
+              <Ionicons
+                name={rewardCooldownActive ? 'time-outline' : 'play-circle'}
+                size={22}
+                color="#FFFFFF"
+              />
               <View style={styles.btnCopy}>
-                <Text style={styles.primaryBtnText}>Earn +{perAd} download credits</Text>
+                <Text style={styles.primaryBtnText}>
+                  {rewardCooldownActive
+                    ? `Next ad in ${cooldownRemainingSeconds}s`
+                    : `Earn +${perAd} download credits`}
+                </Text>
                 <Text style={styles.primaryBtnSub}>
-                  +{POINTS_PER_REWARDED_AD} points · credits stack for later
+                  {rewardCooldownActive
+                    ? 'Your last reward was added to your balance'
+                    : `+${POINTS_PER_REWARDED_AD} points · credits stack for later`}
                 </Text>
               </View>
             </>
