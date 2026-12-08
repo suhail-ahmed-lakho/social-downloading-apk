@@ -2,7 +2,7 @@
   "expo": {
     "name": "OmniSaver",
     "slug": "media-downloader",
-    "version": "1.0.27",
+    "version": "1.0.28",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -16,7 +16,7 @@
     "android": {
       "package": "com.omnisaver.downloader",
       "adaptiveIcon": {
-        "backgroundColor": "#0B1220",
+        "backgroundColor": "#0F766E",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -34,7 +34,7 @@
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
       "predictiveBackGestureEnabled": false,
-      "versionCode": 10027
+      "versionCode": 10028
     },
     "plugins": [
       [
@@ -57,7 +57,7 @@
         "expo-notifications",
         {
           "icon": "./assets/android-icon-monochrome.png",
-          "color": "#6366F1",
+          "color": "#0F766E",
           "defaultChannel": "downloads-complete"
         }
       ],
@@ -85,6 +85,6 @@
         "projectId": "f749bbeb-ae24-42a4-82f3-309ff57a8f69"
       }
     },
-    "backgroundColor": "#070B14"
+    "backgroundColor": "#0A0A0A"
   }
 }

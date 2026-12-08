@@ -530,7 +530,7 @@ function AppContent() {
                     <Ionicons
                       name="timer-outline"
                       size={12}
-                      color={pro.remainingTime.isGrace ? '#FBBF24' : '#34D399'}
+                      color={pro.remainingTime.isGrace ? COLORS.gold : COLORS.success}
                     />
                     <Text
                       style={[
@@ -676,7 +676,7 @@ function AppContent() {
                       <Ionicons
                         name={queue.activeCount > 0 ? 'cloud-download' : 'folder-open'}
                         size={16}
-                        color={queue.activeCount > 0 ? COLORS.accentPrimary : '#34D399'}
+                        color={queue.activeCount > 0 ? COLORS.accentPrimary : COLORS.success}
                       />
                     </View>
                     <View style={{ flex: 1 }}>
@@ -780,7 +780,7 @@ function AppContent() {
                         </Text>
                       </View>
                       <View style={styles.recentShareBtn}>
-                        <Ionicons name="share-social-outline" size={13} color={COLORS.textPrimary} />
+                        <Ionicons name="share-social-outline" size={13} color="#FFFFFF" />
                       </View>
                     </Pressable>
                   ))}
@@ -921,7 +921,7 @@ const createStyles = () => StyleSheet.create({
     padding: 6,
     marginLeft: 8,
     borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: COLORS.cardBgLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1013,7 +1013,7 @@ const createStyles = () => StyleSheet.create({
     borderRadius: 16,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: COLORS.cardBorder,
   },
   instagramCardGradient: {
     flexDirection: 'row',
@@ -1045,7 +1045,7 @@ const createStyles = () => StyleSheet.create({
     borderRadius: 5,
   },
   igBadgeText: {
-    color: '#F58529',
+    color: COLORS.warning,
     fontSize: 9,
     fontWeight: '800',
   },
@@ -1058,7 +1058,7 @@ const createStyles = () => StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: COLORS.cardBgLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1100,7 +1100,7 @@ const createStyles = () => StyleSheet.create({
   liveDlTrack: {
     height: 4,
     borderRadius: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: COLORS.cardBgLight,
     overflow: 'hidden',
   },
   liveDlFill: {
@@ -1259,7 +1259,7 @@ const createStyles = () => StyleSheet.create({
   },
   recentPlatformBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: COLORS.cardBgLight,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -1328,7 +1328,7 @@ const createStyles = () => StyleSheet.create({
     marginBottom: 10,
     backgroundColor: COLORS.cardBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
+    borderColor: COLORS.cardBorder,
     borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -1346,7 +1346,7 @@ const createStyles = () => StyleSheet.create({
     height: 40,
     borderRadius: 20,
     overflow: 'hidden',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: COLORS.cardBgLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
