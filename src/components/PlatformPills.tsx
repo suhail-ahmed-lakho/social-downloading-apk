@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { COLORS, RADIUS, SPACING, TOUCH_TARGET } from '../theme/colors';
+import { COLORS, RADIUS, SPACING, TOUCH_TARGET, registerThemeStyles } from '../theme/colors';
 import { PlatformType } from '../types';
 
 interface PlatformPillsProps {
@@ -133,15 +133,20 @@ export const PlatformPills: React.FC<PlatformPillsProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   container: {
-    marginBottom: SPACING.lg,
+    // Bottom margin trimmed by the scroll row's vertical padding below,
+    // so overall spacing to the download card stays the same.
+    marginBottom: SPACING.sm,
   },
   scrollRow: {
     flexDirection: 'row',
     gap: SPACING.sm,
     paddingLeft: SPACING.xl,
     paddingRight: SPACING.xxl,
+    // Vertical room inside the ScrollView so the selected pill's shadow /
+    // elevation is not clipped at the row's top and bottom edges.
+    paddingVertical: SPACING.sm,
   },
   pill: {
     flexDirection: 'row',
@@ -157,11 +162,13 @@ const styles = StyleSheet.create({
   },
   pillSelected: {
     backgroundColor: COLORS.cardBgElevated,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    // Theme-aware active border (the old white border vanished in light
+    // mode, making the pill look cropped at the bottom).
+    borderColor: COLORS.cardBorderActive,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 3,
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
     elevation: 2,
   },
   pillIcon: {
@@ -183,7 +190,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
   },
   badgeDefault: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: COLORS.cardBgLight,
   },
   badgeText: {
     fontSize: 10,
@@ -193,4 +200,8 @@ const styles = StyleSheet.create({
   badgeTextDefault: {
     color: COLORS.textMuted,
   },
+});
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
 });

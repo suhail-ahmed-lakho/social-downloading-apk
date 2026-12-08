@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { COLORS, RADIUS, SPACING } from '../theme/colors';
+import { COLORS, RADIUS, SPACING, registerThemeStyles } from '../theme/colors';
 import { useProStore } from '../store/useProStore';
 import {
   downloadsPerAd,
@@ -287,7 +287,7 @@ export const RewardCenterScreen: React.FC<RewardCenterScreenProps> = ({ onOpenPr
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   scroll: { flex: 1 },
   content: { paddingHorizontal: SPACING.xl, paddingTop: SPACING.lg, paddingBottom: SPACING.xxxl },
   heading: { fontSize: 24, fontWeight: '800', color: COLORS.textPrimary, letterSpacing: -0.4 },
@@ -420,4 +420,8 @@ const styles = StyleSheet.create({
   historyDeltas: { alignItems: 'flex-end', gap: 2 },
   historyCredits: { fontSize: 12, fontWeight: '800', color: COLORS.success },
   historyPoints: { fontSize: 11.5, fontWeight: '700', color: COLORS.gold },
+});
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
 });

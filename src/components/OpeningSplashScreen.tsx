@@ -14,7 +14,7 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { AppLogo } from './AppLogo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { COLORS } from '../theme/colors';
+import { COLORS, registerThemeStyles } from '../theme/colors';
 import { CURRENT_APP_VERSION } from '../config/updateConfig';
 
 interface OpeningSplashScreenProps {
@@ -398,7 +398,7 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   container: {
     position: 'absolute',
     top: 0,
@@ -563,7 +563,7 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 3,
-    backgroundColor: '#34D399',
+    backgroundColor: COLORS.success,
   },
   statusText: {
     fontSize: 9,
@@ -577,4 +577,8 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.3)',
     letterSpacing: 1.2,
   },
+});
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
 });

@@ -1,15 +1,15 @@
 {
-  "version": "1.0.24",
-  "versionCode": 10024,
-  "releaseTitle": "OmniSaver v1.0.24 - Lakho's Team Official Release",
+  "version": "1.0.25",
+  "versionCode": 10025,
+  "releaseTitle": "OmniSaver v1.0.25 - Lakho's Team Official Release",
   "releaseDate": "2026-12-08",
   "mandatory": false,
   "downloadUrl": "https://looknow.cyou/api/download/apk",
   "changelog": [
-    "OmniSaver v1.0.24 - AdMob Ads & Reward Center",
-    "Banner, interstitial and rewarded ads now live",
-    "Reward Center: watch an ad to earn +3 download credits, credits stack",
-    "3 free downloads, then watch an ad to unlock 3 more",
-    "Pro users stay ad-free with unlimited downloads"
+    "OmniSaver v1.0.25 - Crash Fix & New Design",
+    "Fixed startup crash after v1.0.24 update",
+    "New clean light and dark design with profile appearance switch",
+    "Instagram browser and input fixes",
+    "AdMob ads and Reward Center"
   ]
 }

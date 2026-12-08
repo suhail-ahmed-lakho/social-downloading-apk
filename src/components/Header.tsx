@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppLogo } from './AppLogo';
 import { IconButton, PressableSurface } from './ui';
-import { COLORS, RADIUS, SPACING, TOUCH_TARGET } from '../theme/colors';
+import { COLORS, RADIUS, SPACING, TOUCH_TARGET, registerThemeStyles } from '../theme/colors';
 
 interface HeaderProps {
   onOpenHowTo: () => void;
@@ -95,9 +95,9 @@ export const Header: React.FC<HeaderProps> = ({
             accessibilityLabel="Open profile and subscription"
           >
             {isPro ? (
-              <MaterialCommunityIcons name="crown" size={19} color="#E8C87A" />
+              <MaterialCommunityIcons name="crown" size={19} color={COLORS.gold} />
             ) : (
-              <LinearGradient colors={['#3B82F6', '#1D4ED8']} style={styles.avatarCircle}>
+              <LinearGradient colors={COLORS.gradientPrimary} style={styles.avatarCircle}>
                 <Text style={styles.avatarText}>{avatarLetter}</Text>
               </LinearGradient>
             )}
@@ -108,7 +108,7 @@ export const Header: React.FC<HeaderProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -214,4 +214,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#FFFFFF',
   },
+});
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
 });

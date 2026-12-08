@@ -34,7 +34,8 @@ import { ensureDownloadCredit, initializeAdManager } from './src/services/ads/ad
 import { SkeletonLines } from './src/components/ui';
 import { ProUpgradeModal } from './src/components/ProUpgradeModal';
 import { useProStore, syncLicenseWithBackend } from './src/store/useProStore';
-import { COLORS } from './src/theme/colors';
+import { COLORS, registerThemeStyles } from './src/theme/colors';
+import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { MediaMetadata, PlatformType, QualityOption, DownloadHistoryItem } from './src/types';
 import {
   extractMedia,
@@ -122,9 +123,12 @@ const RecentCardThumbnail: React.FC<{ item: DownloadHistoryItem }> = ({ item }) 
   );
 };
 
+let splashAlreadyShown = false;
+
 function AppContent() {
   const insets = useSafeAreaInsets();
-  const [showSplash, setShowSplash] = useState(true);
+  const { isLight } = useTheme();
+  const [showSplash, setShowSplash] = useState(!splashAlreadyShown);
   const [url, setUrl] = useState('');
   const [activeTab, setActiveTab] = useState<AppTab>('download');
   const [selectedPlatform, setSelectedPlatform] = useState<PlatformType | 'all'>('all');
@@ -395,11 +399,11 @@ function AppContent() {
 
   return (
     <View style={[styles.safeArea, { paddingTop: Math.max(insets.top, 8) }]}>
-      <StatusBar style="light" />
+      <StatusBar style={isLight ? 'dark' : 'light'} />
 
       {/* Opening Splash Animation */}
       {showSplash && (
-        <OpeningSplashScreen onAnimationFinish={() => setShowSplash(false)} />
+        <OpeningSplashScreen onAnimationFinish={() => { splashAlreadyShown = true; setShowSplash(false); }} />
       )}
 
       <KeyboardAvoidingView
@@ -488,10 +492,10 @@ function AppContent() {
               >
                 <View style={[styles.avatarMiniWrap, pro.isPro && styles.avatarMiniWrapPro]}>
                   {pro.isPro ? (
-                    <MaterialCommunityIcons name="crown" size={13} color="#E8C87A" />
+                    <MaterialCommunityIcons name="crown" size={13} color={COLORS.gold} />
                   ) : (
                     <LinearGradient
-                      colors={['#3B82F6', '#1D4ED8']}
+                      colors={COLORS.gradientPrimary}
                       style={styles.avatarMiniGradient}
                     >
                       <Text style={styles.avatarMiniLetter}>{(pro.userName.charAt(0) || 'G').toUpperCase()}</Text>
@@ -531,7 +535,7 @@ function AppContent() {
                     <Text
                       style={[
                         styles.proTimePillText,
-                        pro.remainingTime.isGrace && { color: '#E8C87A' },
+                        pro.remainingTime.isGrace && { color: COLORS.gold },
                       ]}
                     >
                       {pro.remainingTime.shortLabel}
@@ -590,7 +594,12 @@ function AppContent() {
             })()}
 
             {/* Unified Native Extractor Card */}
-            <View style={styles.extractorHeroCard}>
+            <View
+              style={[
+                styles.extractorHeroCard,
+                isLight && styles.extractorHeroCardLight,
+              ]}
+            >
               <View style={styles.extractorCardHeader}>
                 <Text style={styles.extractorCardTitle}>Download Video or MP3</Text>
                 <View style={styles.extractorBadgesRow}>
@@ -689,7 +698,7 @@ function AppContent() {
             {isAnalyzing && (
               <View style={styles.analyzingCard}>
                 <LinearGradient
-                  colors={['#162033', '#0B1220']}
+                  colors={COLORS.gradientPro}
                   style={styles.analyzingCardGradient}
                 >
                   <View style={styles.analyzingSpinnerFrame}>
@@ -873,7 +882,7 @@ function AppContent() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.bg,
@@ -1101,18 +1110,25 @@ const styles = StyleSheet.create({
   },
   extractorHeroCard: {
     marginHorizontal: 20,
+    marginTop: 10,
     marginBottom: 16,
     paddingTop: 18,
     paddingBottom: 2,
     borderRadius: 24,
     backgroundColor: COLORS.cardBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: COLORS.cardBorder,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.28,
     shadowRadius: 12,
     elevation: 5,
+  },
+  extractorHeroCardLight: {
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 1,
   },
   extractorCardHeader: {
     flexDirection: 'row',
@@ -1389,7 +1405,7 @@ const styles = StyleSheet.create({
   proTimePillText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#34D399',
+    color: COLORS.success,
     fontVariant: ['tabular-nums'],
   },
   freeUpgradePill: {
@@ -1408,14 +1424,20 @@ const styles = StyleSheet.create({
     color: COLORS.accentPrimary,
   },
 });
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
+});
 
 
 export default function App() {
   return (
     <SafeAreaProvider>
-      <AppAlertProvider>
-        <AppContent />
-      </AppAlertProvider>
+      <ThemeProvider>
+        <AppAlertProvider>
+          <AppContent />
+        </AppAlertProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

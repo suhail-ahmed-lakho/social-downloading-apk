@@ -11,7 +11,7 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SHADOWS, SPACING, TOUCH_TARGET } from '../theme/colors';
+import { COLORS, RADIUS, SHADOWS, SPACING, TOUCH_TARGET, registerThemeStyles } from '../theme/colors';
 import { EmptyState, ScreenHeader } from './ui';
 import {
   checkRemoteAnnouncements,
@@ -123,7 +123,7 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
         <View style={[styles.statusCard, styles.statusCardDenied]} testID="alerts-status-denied">
           <View style={styles.statusHeader}>
             <View style={[styles.statusIconWrap, { backgroundColor: 'rgba(251, 191, 36, 0.16)' }]}>
-              <Ionicons name="notifications-off" size={18} color="#FBBF24" />
+              <Ionicons name="notifications-off" size={18} color={COLORS.warning} />
             </View>
             <View style={styles.statusCopy}>
               <Text style={styles.statusTitle}>Notifications Denied in Settings</Text>
@@ -390,7 +390,7 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   container: {
     flex: 1,
     width: '100%',
@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
   },
   feedItemUnread: {
     borderColor: COLORS.accentBorder,
-    backgroundColor: '#162033',
+    backgroundColor: COLORS.cardBgLight,
   },
   feedIconBox: {
     width: 44,
@@ -668,4 +668,8 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
   },
+});
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
 });

@@ -10,12 +10,13 @@ import {
   Linking,
   Platform,
   StatusBar,
+  Switch,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { COLORS } from '../theme/colors';
+import { COLORS, registerThemeStyles } from '../theme/colors';
 import {
   useProStore,
   syncLicenseWithBackend,
@@ -24,6 +25,7 @@ import {
   getLiveSupportWhatsapp,
 } from '../store/useProStore';
 import { showAppAlert } from './AppAlert';
+import { useTheme } from '../theme/ThemeContext';
 
 interface UserProfileModalProps {
   visible: boolean;
@@ -37,6 +39,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   onOpenUpgradeModal,
 }) => {
   const pro = useProStore();
+  const { mode, isLight, setMode } = useTheme();
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(pro.userName);
   const [copiedField, setCopiedField] = useState<string | null>(null);
@@ -439,7 +442,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             {/* 24h Grace Notice if applicable */}
             {pro.isPro && remaining.isGrace && (
               <View style={styles.graceAlertBox}>
-                <Ionicons name="shield-checkmark-outline" size={16} color="#FBBF24" />
+                <Ionicons name="shield-checkmark-outline" size={16} color={COLORS.warning} />
                 <Text style={styles.graceAlertText}>
                   Your TID has been submitted! You have full PRO access during this 24-hour grace window while our admin verifies your receipt.
                 </Text>
@@ -449,25 +452,25 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             {/* Feature Perks List */}
             <View style={styles.perksList}>
               <View style={styles.perkRow}>
-                <Ionicons name="checkmark-circle" size={14} color="#34D399" />
+                <Ionicons name="checkmark-circle" size={14} color={COLORS.success} />
                 <Text style={styles.perkText}>
                   {pro.isPro ? '100% Ad-Free Experience (No banners or popups)' : 'Ad-supported download stream'}
                 </Text>
               </View>
               <View style={styles.perkRow}>
-                <Ionicons name="checkmark-circle" size={14} color="#34D399" />
+                <Ionicons name="checkmark-circle" size={14} color={COLORS.success} />
                 <Text style={styles.perkText}>
                   {pro.isPro ? 'Unlimited Private Instagram In-App Browser Captures' : '2 Private IG captures per day'}
                 </Text>
               </View>
               <View style={styles.perkRow}>
-                <Ionicons name="checkmark-circle" size={14} color="#34D399" />
+                <Ionicons name="checkmark-circle" size={14} color={COLORS.success} />
                 <Text style={styles.perkText}>
                   {pro.isPro ? '4K / 2K Ultra HD & 320kbps Studio MP3 Audio' : 'Standard 1080p/720p extraction'}
                 </Text>
               </View>
               <View style={styles.perkRow}>
-                <Ionicons name="checkmark-circle" size={14} color="#34D399" />
+                <Ionicons name="checkmark-circle" size={14} color={COLORS.success} />
                 <Text style={styles.perkText}>
                   {pro.isPro ? 'Turbo Multi-Core Download Accelerator' : 'Standard download speed'}
                 </Text>
@@ -486,7 +489,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     }}
                   >
                     <LinearGradient
-                      colors={['#F3DFA8', '#C9A24B']}
+                      colors={COLORS.gradientPrimary}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
                       style={styles.extendPlanGradient}
@@ -512,7 +515,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   }}
                 >
                   <LinearGradient
-                    colors={['#F3DFA8', '#C9A24B', '#9A7B2D']}
+                    colors={[COLORS.gold, COLORS.gold]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     style={styles.upgradeBtnGradient}
@@ -523,6 +526,74 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </Pressable>
               )}
             </View>
+          </View>
+
+          {/* APPEARANCE / THEME */}
+          <Text style={styles.sectionTitle}>APPEARANCE</Text>
+          <View style={styles.themeCard}>
+            <View style={styles.themeIconWrap}>
+              <Ionicons
+                name={isLight ? 'sunny' : 'moon'}
+                size={22}
+                color={COLORS.accentPrimary}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.themeTitle}>{isLight ? 'Light Theme' : 'Dark Theme'}</Text>
+              <Text style={styles.themeSub}>
+                {isLight
+                  ? 'Bright pearl look, easy in daylight'
+                  : 'Premium midnight look, easy on the eyes'}
+              </Text>
+            </View>
+            <Switch
+              value={isLight}
+              onValueChange={(value) => {
+                void Haptics.selectionAsync();
+                setMode(value ? 'light' : 'dark');
+              }}
+              trackColor={{ false: '#334155', true: '#67E8F9' }}
+              thumbColor={isLight ? '#FFFFFF' : '#E2E8F0'}
+              accessibilityLabel="Toggle light theme"
+            />
+          </View>
+          <View style={styles.themeSegment}>
+            <Pressable
+              style={[styles.themeSegmentBtn, mode === 'dark' && styles.themeSegmentBtnActive]}
+              onPress={() => setMode('dark')}
+            >
+              <Ionicons
+                name="moon-outline"
+                size={16}
+                color={mode === 'dark' ? '#FFFFFF' : COLORS.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.themeSegmentText,
+                  mode === 'dark' && styles.themeSegmentTextActive,
+                ]}
+              >
+                Dark
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[styles.themeSegmentBtn, mode === 'light' && styles.themeSegmentBtnActive]}
+              onPress={() => setMode('light')}
+            >
+              <Ionicons
+                name="sunny-outline"
+                size={16}
+                color={mode === 'light' ? '#FFFFFF' : COLORS.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.themeSegmentText,
+                  mode === 'light' && styles.themeSegmentTextActive,
+                ]}
+              >
+                Light
+              </Text>
+            </Pressable>
           </View>
 
           {/* DEDICATED WHATSAPP SUPPORT BUTTON */}
@@ -540,7 +611,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 Pre-fills your Name, Guest ID, and Plan for instant resolution
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color="#7E90A7" />
+            <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
           </Pressable>
 
           <View style={{ height: 40 }} />
@@ -550,10 +621,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#070B14',
+    backgroundColor: COLORS.bg,
     paddingTop: Platform.OS === 'android' ? ((StatusBar.currentHeight || 24) + 8) : 48,
   },
   topBar: {
@@ -600,7 +671,7 @@ const styles = StyleSheet.create({
   },
   topSubtitle: {
     fontSize: 11,
-    color: '#93A5BB',
+    color: COLORS.textMuted,
     marginTop: 1,
   },
   scroll: {
@@ -614,7 +685,7 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'ios' ? 76 : 64,
   },
   userCard: {
-    backgroundColor: '#0B1220',
+    backgroundColor: COLORS.surface,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
@@ -662,7 +733,7 @@ const styles = StyleSheet.create({
   },
   userSubtext: {
     fontSize: 12,
-    color: '#93A5BB',
+    color: COLORS.textMuted,
     marginTop: 2,
   },
   editorBox: {
@@ -674,11 +745,11 @@ const styles = StyleSheet.create({
   editorLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#CBD5E1',
+    color: COLORS.textSecondary,
     marginBottom: 6,
   },
   nameInput: {
-    backgroundColor: '#070B14',
+    backgroundColor: COLORS.bg,
     borderWidth: 1,
     borderColor: 'rgba(251, 191, 36, 0.4)',
     borderRadius: 10,
@@ -690,7 +761,7 @@ const styles = StyleSheet.create({
   },
   editorHint: {
     fontSize: 11,
-    color: '#7E90A7',
+    color: COLORS.textMuted,
     marginTop: 5,
     marginBottom: 10,
   },
@@ -704,7 +775,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#34D399',
+    backgroundColor: COLORS.success,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
@@ -724,7 +795,7 @@ const styles = StyleSheet.create({
   cancelNameBtnText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#CBD5E1',
+    color: COLORS.textSecondary,
   },
   resetNameBtn: {
     minHeight: 44,
@@ -734,7 +805,7 @@ const styles = StyleSheet.create({
   },
   resetNameBtnText: {
     fontSize: 11,
-    color: '#FB7185',
+    color: COLORS.danger,
   },
   idCardsRow: {
     flexDirection: 'row',
@@ -743,7 +814,7 @@ const styles = StyleSheet.create({
   },
   idBox: {
     flex: 1,
-    backgroundColor: '#070B14',
+    backgroundColor: COLORS.bg,
     borderRadius: 10,
     padding: 10,
     borderWidth: 1,
@@ -752,7 +823,7 @@ const styles = StyleSheet.create({
   idBoxLabel: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#7E90A7',
+    color: COLORS.textMuted,
     letterSpacing: 0.5,
   },
   idBoxInner: {
@@ -773,13 +844,13 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#7E90A7',
+    color: COLORS.textMuted,
     letterSpacing: 0.8,
     marginBottom: 8,
     paddingHorizontal: 2,
   },
   subCard: {
-    backgroundColor: '#0B1220',
+    backgroundColor: COLORS.surface,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
@@ -814,7 +885,7 @@ const styles = StyleSheet.create({
   },
   subPlanDesc: {
     fontSize: 11,
-    color: '#93A5BB',
+    color: COLORS.textMuted,
     marginTop: 1,
   },
   statusBadgePill: {
@@ -850,7 +921,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(251, 191, 36, 0.3)',
   },
   countdownFreeBox: {
-    backgroundColor: '#070B14',
+    backgroundColor: COLORS.bg,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
   },
@@ -861,7 +932,7 @@ const styles = StyleSheet.create({
   },
   countdownTitle: {
     fontSize: 11,
-    color: '#93A5BB',
+    color: COLORS.textMuted,
     fontWeight: '600',
   },
   countdownLargeText: {
@@ -881,12 +952,12 @@ const styles = StyleSheet.create({
   },
   expiryDateLabel: {
     fontSize: 11,
-    color: '#7E90A7',
+    color: COLORS.textMuted,
   },
   expiryDateValue: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#CBD5E1',
+    color: COLORS.textSecondary,
     fontVariant: ['tabular-nums'],
   },
   graceAlertBox: {
@@ -918,7 +989,7 @@ const styles = StyleSheet.create({
   },
   perkText: {
     fontSize: 12,
-    color: '#CBD5E1',
+    color: COLORS.textSecondary,
   },
   subActionRow: {
     flexDirection: 'row',
@@ -955,7 +1026,7 @@ const styles = StyleSheet.create({
   deactivateBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FB7185',
+    color: COLORS.danger,
   },
   upgradeBtnFull: {
     flex: 1,
@@ -978,7 +1049,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#0B1220',
+    backgroundColor: COLORS.surface,
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
@@ -999,7 +1070,57 @@ const styles = StyleSheet.create({
   },
   whatsappSub: {
     fontSize: 11,
-    color: '#93A5BB',
+    color: COLORS.textMuted,
     marginTop: 1,
   },
+  themeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: COLORS.cardBg,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 10,
+  },
+  themeIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: COLORS.accentBorder,
+  },
+  themeTitle: { fontSize: 15, fontWeight: '800', color: COLORS.textPrimary },
+  themeSub: { fontSize: 12, fontWeight: '500', color: COLORS.textMuted, marginTop: 2 },
+  themeSegment: {
+    flexDirection: 'row',
+    gap: 6,
+    backgroundColor: COLORS.cardBgLight,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    borderRadius: 999,
+    padding: 5,
+    marginBottom: 20,
+  },
+  themeSegmentBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingVertical: 10,
+    borderRadius: 999,
+  },
+  themeSegmentBtnActive: { backgroundColor: COLORS.accentDark },
+  themeSegmentText: { fontSize: 13.5, fontWeight: '800', color: COLORS.textSecondary },
+  themeSegmentTextActive: { color: '#FFFFFF' },
+
+});
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
 });

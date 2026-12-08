@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { COLORS, RADIUS, SPACING } from '../theme/colors';
+import { COLORS, RADIUS, SPACING, registerThemeStyles } from '../theme/colors';
 
 export interface AppAlertButton {
   text: string;
@@ -181,7 +181,7 @@ export const AppAlertProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(3, 6, 12, 0.78)',
@@ -285,4 +285,8 @@ const styles = StyleSheet.create({
     color: COLORS.danger,
     fontWeight: '800',
   },
+});
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
 });

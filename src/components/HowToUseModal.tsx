@@ -8,7 +8,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { Ionicons, FontAwesome5, Feather } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+import { COLORS, registerThemeStyles } from '../theme/colors';
 
 interface HowToUseModalProps {
   visible: boolean;
@@ -154,7 +154,7 @@ export const HowToUseModal: React.FC<HowToUseModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.72)',
@@ -320,4 +320,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
+});
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
 });

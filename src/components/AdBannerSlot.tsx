@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, StyleProp, ViewStyle, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../theme/colors';
+import { COLORS, RADIUS, SPACING, registerThemeStyles } from '../theme/colors';
 import { useProStore } from '../store/useProStore';
 import { getCachedRemoteConfig } from '../services/api/backendClient';
-import { getAdsSdk, getAdUnitId } from '../services/ads/adManager';
+import { getAdsSdk, getAdUnitId, useAdManager } from '../services/ads/adManager';
 
 interface AdBannerSlotProps {
   placement: 'home' | 'saved' | 'preview';
@@ -21,6 +21,7 @@ interface AdBannerSlotProps {
 export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({ placement, style, onPress }) => {
   const pro = useProStore();
   const [bannerFailed, setBannerFailed] = useState(false);
+  const { isAdSdkInitialized } = useAdManager();
 
   if (!pro.initialized || pro.isPro) {
     return null;
@@ -32,7 +33,7 @@ export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({ placement, style, on
   }
 
   const sdk = getAdsSdk();
-  const bannerUnitId = bannerFailed ? null : getAdUnitId('banner');
+  const bannerUnitId = bannerFailed || !isAdSdkInitialized ? null : getAdUnitId('banner');
   const BannerAd = sdk?.BannerAd;
   const bannerSize = sdk?.BannerAdSize.ANCHORED_ADAPTIVE_BANNER;
 
@@ -56,20 +57,13 @@ export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({ placement, style, on
       accessibilityLabel="OmniSaver Pro. Ad-free downloads, faster queue and private captures. View plans"
     >
       <LinearGradient
-        colors={['#162033', '#101827']}
+        colors={COLORS.gradientPro}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.card}
       >
         <View style={styles.iconWrap}>
-          <LinearGradient
-            colors={['#F3DFA8', '#C9A24B']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.iconGradient}
-          >
-            <MaterialCommunityIcons name="crown" size={20} color="#1A1206" />
-          </LinearGradient>
+          <MaterialCommunityIcons name="crown-outline" size={22} color={COLORS.gold} />
         </View>
 
         <View style={styles.copyCol}>
@@ -83,7 +77,7 @@ export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({ placement, style, on
 
         <View style={styles.ctaPill}>
           <Text style={styles.ctaText}>Upgrade</Text>
-          <Ionicons name="chevron-forward" size={14} color="#F3DFA8" />
+          <Ionicons name="chevron-forward" size={14} color={COLORS.gold} />
         </View>
       </LinearGradient>
     </Pressable>
@@ -91,7 +85,7 @@ export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({ placement, style, on
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   bannerWrap: {
     alignItems: 'center',
     marginTop: SPACING.sm,
@@ -111,7 +105,7 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
     borderRadius: RADIUS.xl,
     borderWidth: 1,
-    borderColor: 'rgba(232, 200, 122, 0.22)',
+    borderColor: COLORS.goldBorder,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.md,
     minHeight: 72,
@@ -119,13 +113,12 @@ const styles = StyleSheet.create({
   iconWrap: {
     width: 44,
     height: 44,
-    borderRadius: 14,
-    overflow: 'hidden',
-  },
-  iconGradient: {
-    flex: 1,
+    borderRadius: RADIUS.lg,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: COLORS.goldSoft,
+    borderWidth: 1,
+    borderColor: COLORS.goldBorder,
   },
   copyCol: {
     flex: 1,
@@ -140,7 +133,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   titleAccent: {
-    color: '#E8C87A',
+    color: COLORS.gold,
   },
   subText: {
     fontSize: 12,
@@ -155,13 +148,17 @@ const styles = StyleSheet.create({
     minHeight: 36,
     paddingHorizontal: SPACING.md,
     borderRadius: RADIUS.pill,
-    backgroundColor: 'rgba(232, 200, 122, 0.12)',
+    backgroundColor: COLORS.goldSoft,
     borderWidth: 1,
-    borderColor: 'rgba(232, 200, 122, 0.30)',
+    borderColor: COLORS.goldBorder,
   },
   ctaText: {
     fontSize: 12.5,
     fontWeight: '800',
-    color: '#F3DFA8',
+    color: COLORS.gold,
   },
+});
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
 });

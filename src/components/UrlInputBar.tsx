@@ -9,7 +9,7 @@ import {
 import { Ionicons, Feather, FontAwesome5 } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { COLORS, RADIUS, SPACING, TOUCH_TARGET } from '../theme/colors';
+import { COLORS, RADIUS, SPACING, TOUCH_TARGET, registerThemeStyles } from '../theme/colors';
 import { PrimaryButton } from './ui';
 import { PlatformType } from '../types';
 import { detectPlatform, cleanInputUrl } from '../services/api/extractor';
@@ -83,7 +83,7 @@ export const UrlInputBar: React.FC<UrlInputBarProps> = ({
         );
       default:
         return (
-          <View style={[styles.platformIconFrame, { backgroundColor: 'rgba(255, 255, 255, 0.05)' }]}>
+          <View style={[styles.platformIconFrame, { backgroundColor: COLORS.surface }]}>
             <Feather name="link-2" size={14} color={COLORS.textMuted} />
           </View>
         );
@@ -107,7 +107,7 @@ export const UrlInputBar: React.FC<UrlInputBarProps> = ({
         <TextInput
           testID="url-input"
           style={styles.input}
-          placeholder="Paste a video or song link"
+          placeholder="Paste video or song link"
           placeholderTextColor={COLORS.textMuted}
           value={url}
           onChangeText={onChangeUrl}
@@ -149,7 +149,7 @@ export const UrlInputBar: React.FC<UrlInputBarProps> = ({
 
       <PrimaryButton
         testID="get-download-link-btn"
-        label={isLoading ? 'Fetching media…' : hasUrl ? 'Get Download Link' : 'Paste a Link to Download'}
+        label={isLoading ? 'Fetching media…' : 'Get Download Link'}
         icon="arrow-down-circle-outline"
         loading={isLoading}
         disabled={!hasUrl}
@@ -163,7 +163,7 @@ export const UrlInputBar: React.FC<UrlInputBarProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   container: {
     paddingHorizontal: SPACING.lg,
     marginBottom: SPACING.lg,
@@ -172,20 +172,20 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.cardBgLight,
+    borderRadius: RADIUS.xl,
     paddingLeft: SPACING.md,
-    paddingRight: SPACING.sm,
-    minHeight: 58,
+    paddingRight: SPACING.xs,
+    minHeight: 56,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: COLORS.cardBorder,
   },
   inputWrapperFocused: {
     borderColor: COLORS.cardBorderActive,
     backgroundColor: COLORS.cardBgLight,
   },
   inputWrapperDetected: {
-    borderColor: 'rgba(255, 255, 255, 0.16)',
+    borderColor: COLORS.accentBorder,
   },
   iconContainer: {
     marginRight: 10,
@@ -215,16 +215,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.accentSoft,
-    minHeight: TOUCH_TARGET,
+    minHeight: 38,
     paddingHorizontal: SPACING.md,
-    borderRadius: RADIUS.md,
+    marginRight: SPACING.xs,
+    borderRadius: RADIUS.pill,
     gap: 5,
-    borderWidth: 1,
-    borderColor: COLORS.accentBorder,
   },
   pasteText: {
     color: COLORS.accentPrimary,
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
   },
+});
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
 });

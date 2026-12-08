@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { WebView } from 'react-native-webview';
 import { Ionicons, Feather, FontAwesome5 } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../theme/colors';
+import { COLORS, RADIUS, SPACING, registerThemeStyles } from '../theme/colors';
 import { cleanInstagramMediaUrl, extractInstagramViaSnapSave } from '../services/api/extractor';
 import { useProStore } from '../store/useProStore';
 import { requestRewardedUnlock } from '../services/ads/adManager';
@@ -612,7 +612,7 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
                   <Ionicons
                     name={statusPrompt.includes('Play') ? 'play-circle' : 'flash'}
                     size={16}
-                    color={statusPrompt.includes('Play') ? '#38BDF8' : '#E8C87A'}
+                    color="#FFFFFF"
                   />
                   <Text style={styles.quickExtractText}>
                     {isLoadingPage
@@ -639,7 +639,7 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.bg,
@@ -795,7 +795,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   quickExtractBtn: {
-    backgroundColor: COLORS.cardBgElevated,
+    backgroundColor: COLORS.accentDark,
     borderRadius: RADIUS.md,
     minHeight: 50,
     alignItems: 'center',
@@ -804,8 +804,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.accentBorder,
   },
   quickExtractBtnHint: {
-    borderColor: 'rgba(56, 189, 248, 0.4)',
-    backgroundColor: 'rgba(56, 189, 248, 0.1)',
+    borderColor: COLORS.accentBorder,
+    backgroundColor: COLORS.accentDark,
   },
   btnRow: {
     flexDirection: 'row',
@@ -827,4 +827,8 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     fontSize: 11,
   },
+});
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
 });

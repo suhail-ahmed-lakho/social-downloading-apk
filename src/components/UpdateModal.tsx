@@ -11,7 +11,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+import { COLORS, registerThemeStyles } from '../theme/colors';
 import { UpdateCheckResult } from '../services/update/updateChecker';
 import {
   ApkDownloadProgress,
@@ -254,7 +254,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(8, 7, 7, 0.80)',
@@ -502,4 +502,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
+});
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
 });

@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SHADOWS, SPACING, TOUCH_TARGET, TYPE } from '../theme/colors';
+import { COLORS, RADIUS, SHADOWS, SPACING, TOUCH_TARGET, TYPE, registerThemeStyles } from '../theme/colors';
 import { AnimatedProgress, EmptyState, SuccessPop } from './ui';
 import {
   cancelDownload,
@@ -75,11 +75,11 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
       case 'downloading':
         return { label: 'Downloading', color: COLORS.accentPrimary, bg: COLORS.accentSoft };
       case 'resolving':
-        return { label: 'Preparing', color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.14)' };
+        return { label: 'Preparing', color: COLORS.info, bg: 'rgba(56, 189, 248, 0.14)' };
       case 'queued':
-        return { label: 'Queued', color: '#93A5BB', bg: 'rgba(148, 163, 184, 0.14)' };
+        return { label: 'Queued', color: COLORS.textMuted, bg: 'rgba(148, 163, 184, 0.14)' };
       case 'paused':
-        return { label: 'Paused', color: '#FBBF24', bg: 'rgba(251, 191, 36, 0.15)' };
+        return { label: 'Paused', color: COLORS.warning, bg: 'rgba(251, 191, 36, 0.15)' };
       case 'completed':
         return { label: 'Completed', color: COLORS.success, bg: COLORS.successSoft };
       case 'failed':
@@ -374,7 +374,7 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
 
         {notificationPermission !== 'granted' ? (
           <View style={styles.notifPrompt}>
-            <Ionicons name="notifications-off-outline" size={16} color="#FBBF24" />
+            <Ionicons name="notifications-off-outline" size={16} color={COLORS.warning} />
             <Text style={styles.notifPromptText}>
               Turn on alerts to monitor background progress in your status bar.
             </Text>
@@ -420,7 +420,7 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -524,7 +524,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   notifPromptBtn: {
-    backgroundColor: '#FBBF24',
+    backgroundColor: COLORS.warning,
     minHeight: TOUCH_TARGET,
     justifyContent: 'center',
     paddingHorizontal: SPACING.md,
@@ -786,5 +786,9 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     justifyContent: 'center',
   },
+});
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
 });
 

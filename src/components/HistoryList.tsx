@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons, Feather, FontAwesome5 } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { COLORS, RADIUS, SHADOWS, SPACING, TOUCH_TARGET } from '../theme/colors';
+import { COLORS, RADIUS, SHADOWS, SPACING, TOUCH_TARGET, registerThemeStyles } from '../theme/colors';
 import { EmptyState, ScreenHeader } from './ui';
 import { DownloadHistoryItem } from '../types';
 import { AdBannerSlot } from './AdBannerSlot';
@@ -298,7 +298,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   container: {
     flex: 1,
     width: '100%',
@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     overflow: 'hidden',
     position: 'relative',
-    backgroundColor: '#0B1220',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
@@ -401,7 +401,7 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   thumbFallback: {
-    backgroundColor: '#121A2A',
+    backgroundColor: COLORS.cardBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -455,4 +455,8 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
   },
+});
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
 });

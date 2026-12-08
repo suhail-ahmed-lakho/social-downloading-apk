@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SHADOWS, SPACING, TOUCH_TARGET, TYPE } from '../theme/colors';
+import { COLORS, RADIUS, SHADOWS, SPACING, TOUCH_TARGET, TYPE, registerThemeStyles } from '../theme/colors';
 
 interface PressableSurfaceProps {
   children: React.ReactNode;
@@ -193,7 +193,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, subtitle, rig
   </View>
 );
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   pressed: {
     opacity: 0.78,
     transform: [{ scale: 0.985 }],
@@ -324,6 +324,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.cardBgElevated,
   },
+});
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
 });
 
 

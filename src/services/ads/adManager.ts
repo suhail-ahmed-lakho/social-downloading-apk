@@ -80,7 +80,11 @@ function emitState() {
 }
 
 export function getAdsSdk(): GoogleMobileAdsModule | null {
-  return loadAdsSdk();
+  try {
+    return loadAdsSdk();
+  } catch {
+    return null;
+  }
 }
 
 /** Real AdMob units (Suhail's account). Remote config can override them. */
@@ -510,15 +514,21 @@ export function initializeAdManager(): Promise<void> {
     } catch {}
     await loadCredits();
 
-    const sdk = getAdsSdk();
-    if (sdk && adsGloballyEnabled() && !getIsPro()) {
-      try {
-        await sdk.default().initialize();
-        preloadInterstitial();
-        preloadRewarded();
-      } catch {}
-    }
-    adState.isAdSdkInitialized = true;
+    // Ads must never block or crash app launch (v1.0.24 startup crash):
+    // SDK init is deferred well past first paint, fully guarded, and
+    // fullscreen ads preload only on demand, never at startup.
+    setTimeout(() => {
+      void (async () => {
+        try {
+          const sdk = getAdsSdk();
+          if (sdk && adsGloballyEnabled() && !getIsPro()) {
+            await sdk.default().initialize();
+          }
+        } catch {}
+        adState.isAdSdkInitialized = true;
+        emitState();
+      })();
+    }, 5000);
     emitState();
   })();
   return initPromise;

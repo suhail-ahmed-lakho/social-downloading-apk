@@ -3,7 +3,7 @@ import { Platform, StyleSheet, Text, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { COLORS, RADIUS, SPACING } from '../theme/colors';
+import { COLORS, RADIUS, SPACING, registerThemeStyles } from '../theme/colors';
 
 export type AppTab = 'download' | 'queue' | 'history' | 'rewards' | 'alerts';
 
@@ -153,7 +153,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   dockWrapper: {
     backgroundColor: COLORS.surface,
     borderTopWidth: 1,
@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.accentPrimary,
   },
   badgeWarning: {
-    backgroundColor: '#FBBF24',
+    backgroundColor: COLORS.warning,
   },
   badgeNeutral: {
     backgroundColor: '#2A3A4F',
@@ -254,9 +254,13 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: '#FBBF24',
+    backgroundColor: COLORS.warning,
     borderWidth: 1.5,
     borderColor: COLORS.surface,
   },
+});
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
 });
 

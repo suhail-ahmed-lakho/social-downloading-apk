@@ -9,7 +9,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, FontAwesome5, Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { COLORS, RADIUS, SHADOWS, SPACING, TOUCH_TARGET } from '../theme/colors';
+import { COLORS, RADIUS, SHADOWS, SPACING, TOUCH_TARGET, registerThemeStyles } from '../theme/colors';
 import { MediaMetadata, QualityOption } from '../types';
 import { useProStore } from '../store/useProStore';
 import { requestRewardedUnlock } from '../services/ads/adManager';
@@ -134,7 +134,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
     if (isAudio) {
       return {
         badge: 'AUDIO',
-        color: '#22D3EE',
+        color: COLORS.accentPrimary,
         bg: 'rgba(34, 211, 238, 0.16)',
         borderColor: 'rgba(34, 211, 238, 0.45)',
         icon: 'musical-notes' as const,
@@ -161,7 +161,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
     if (text.includes('4k') || text.includes('2160')) {
       return {
         badge: '4K',
-        color: '#FBBF24',
+        color: COLORS.warning,
         bg: 'rgba(251, 191, 36, 0.16)',
         borderColor: 'rgba(251, 191, 36, 0.45)',
         icon: 'sparkles' as const,
@@ -194,7 +194,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
     if (text.includes('480') || text.includes('480p')) {
       return {
         badge: '480P',
-        color: '#38BDF8',
+        color: COLORS.info,
         bg: 'rgba(56, 189, 248, 0.16)',
         borderColor: 'rgba(56, 189, 248, 0.45)',
         icon: 'videocam-outline' as const,
@@ -204,7 +204,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
     if (text.includes('360') || text.includes('360p')) {
       return {
         badge: '360P',
-        color: '#93A5BB',
+        color: COLORS.textMuted,
         bg: 'rgba(148, 163, 184, 0.12)',
         borderColor: 'rgba(148, 163, 184, 0.3)',
         icon: 'videocam-outline' as const,
@@ -214,7 +214,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
     if (text.includes('720') || text.includes('hd')) {
       return {
         badge: '720P',
-        color: '#34D399',
+        color: COLORS.success,
         bg: 'rgba(52, 211, 153, 0.16)',
         borderColor: 'rgba(52, 211, 153, 0.45)',
         icon: 'videocam-outline' as const,
@@ -226,7 +226,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
     }
     return {
       badge: 'STD',
-      color: '#93A5BB',
+      color: COLORS.textMuted,
       bg: 'rgba(148, 163, 184, 0.12)',
       borderColor: 'rgba(148, 163, 184, 0.3)',
       icon: 'play-circle-outline' as const,
@@ -444,7 +444,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
                         (opt.quality && opt.quality.includes('320'))) &&
                         !pro.isPro && (
                           <View style={styles.vipPill}>
-                            <Ionicons name="sparkles" size={9} color="#E8C87A" />
+                            <Ionicons name="sparkles" size={9} color={COLORS.gold} />
                             <Text style={styles.vipPillText}>VIP</Text>
                           </View>
                         )}
@@ -589,7 +589,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   card: {
     backgroundColor: COLORS.cardBg,
     borderRadius: RADIUS.xl,
@@ -847,7 +847,7 @@ const styles = StyleSheet.create({
   vipPillText: {
     fontSize: 9,
     fontWeight: '900',
-    color: '#FBBF24',
+    color: COLORS.warning,
     letterSpacing: 0.5,
   },
   extChip: {
@@ -1050,4 +1050,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.3,
   },
+});
+let styles = createStyles();
+registerThemeStyles(() => {
+  styles = createStyles();
 });
