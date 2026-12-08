@@ -1,7 +1,33 @@
 import { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getIsPro } from '../../store/useProStore';
-import { getCachedRemoteConfig } from '../api/backendClient';
+import {
+  fetchRewardWallet,
+  getCachedRemoteConfig,
+  postRewardWalletEvent,
+  type ServerRewardWallet,
+} from '../api/backendClient';
+import {
+  applyLedgerEvent,
+  canCheckIn as ledgerCanCheckIn,
+  createFreshLedger,
+  dayKeyFor,
+  effectiveNow,
+  isClockRolledBack,
+  MAX_DOWNLOAD_CREDITS,
+  MAX_POINTS_BALANCE,
+  MAX_REWARDED_GRANTS_PER_DAY,
+  migrateV1Ledger,
+  nextRewardGrantAt as ledgerNextRewardGrantAt,
+  REWARDED_GRANT_COOLDOWN_MS,
+  recoverLedger,
+  touchLedger,
+  verifyLedger,
+  type ApplyLedgerEventResult,
+  type RewardLedgerEvent,
+  type RewardLedgerIntegrityStatus,
+  type RewardLedgerState,
+} from './rewardLedger';
 import { showAppAlert } from '../../components/AppAlert';
 import { loadAdsSdk, type GoogleMobileAdsModule } from './adsSdk';
 
@@ -20,16 +46,25 @@ import { loadAdsSdk, type GoogleMobileAdsModule } from './adsSdk';
  * AdMob SDK's own UI.
  */
 
-const STORAGE_AD_DOWNLOADS_COUNT_KEY = '@omnisaver_ad_downloads_count_v1';
-const STORAGE_DOWNLOAD_CREDITS_KEY = '@omnisaver_download_credits_v1';
-const STORAGE_POINTS_KEY = '@omnisaver_reward_points_v1';
-const STORAGE_REWARD_HISTORY_KEY = '@omnisaver_reward_history_v1';
-const STORAGE_LAST_CHECKIN_KEY = '@omnisaver_last_checkin_v1';
+// v2: single versioned, integrity-checked ledger record (rewardLedger.js).
+// The v1 keys below are read once for migration, then deleted so deleting
+// the v2 record cannot re-migrate (and re-grant) the old balance.
+const STORAGE_REWARD_LEDGER_KEY = '@omnisaver_reward_ledger_v2';
+const STORAGE_REWARD_LEDGER_SALT_KEY = '@omnisaver_reward_ledger_salt_v2';
+const STORAGE_SERVER_MIGRATION_CLAIMED_KEY = '@omnisaver_reward_server_migration_claimed_v1';
+const LEGACY_V1_KEYS = {
+  downloadsCount: '@omnisaver_ad_downloads_count_v1',
+  downloadCredits: '@omnisaver_download_credits_v1',
+  points: '@omnisaver_reward_points_v1',
+  history: '@omnisaver_reward_history_v1',
+  lastCheckIn: '@omnisaver_last_checkin_v1',
+} as const;
 /** Points are in-app only: downloads now, possible Pro discount later. No cash value. */
 export const POINTS_PER_REWARDED_AD = 10;
 export const POINTS_PER_CHECKIN = 5;
 export const POINTS_REDEEM_COST = 50;
 export const DAILY_CHECKIN_CREDITS = 1;
+export { MAX_DOWNLOAD_CREDITS, MAX_POINTS_BALANCE, MAX_REWARDED_GRANTS_PER_DAY, REWARDED_GRANT_COOLDOWN_MS };
 
 export interface RewardHistoryEntry {
   id: string;
@@ -57,6 +92,26 @@ interface AdManagerState {
   lastCheckInDate: string | null;
   lastInterstitialShownAt: number;
   isAdSdkInitialized: boolean;
+  // ── Reward-ledger hardening (additive; existing fields unchanged) ──
+  /** Ledger schema version (2). */
+  ledgerVersion: number;
+  /** Monotonic ledger sequence; increments on every applied event. */
+  ledgerSeq: number;
+  /** 'fresh' | 'migrated_v1' | 'recovered' (tamper/corruption floor) | 'ok'. */
+  ledgerIntegrityStatus: RewardLedgerIntegrityStatus;
+  migratedFromV1: boolean;
+  clockRollbackDetected: boolean;
+  maxDownloadCredits: number;
+  maxPointsBalance: number;
+  rewardedGrantsToday: number;
+  maxRewardedGrantsPerDay: number;
+  /** Epoch ms when the next stacking rewarded grant is allowed; null = daily cap reached. */
+  nextRewardGrantAt: number | null;
+  /** Why the last reward attempt was rejected (cooldown/cap/duplicate/...), else null. */
+  lastRewardRejectionReason: string | null;
+  /** Server wallet snapshot when reachable; null offline/not deployed. Local ledger stays runtime source in phase 1. */
+  serverWallet: ServerRewardWallet | null;
+  serverWalletSyncedAt: number | null;
 }
 
 let adState: AdManagerState = {
@@ -67,6 +122,19 @@ let adState: AdManagerState = {
   lastCheckInDate: null,
   lastInterstitialShownAt: 0,
   isAdSdkInitialized: false,
+  ledgerVersion: 2,
+  ledgerSeq: 0,
+  ledgerIntegrityStatus: 'fresh',
+  migratedFromV1: false,
+  clockRollbackDetected: false,
+  maxDownloadCredits: MAX_DOWNLOAD_CREDITS,
+  maxPointsBalance: MAX_POINTS_BALANCE,
+  rewardedGrantsToday: 0,
+  maxRewardedGrantsPerDay: MAX_REWARDED_GRANTS_PER_DAY,
+  nextRewardGrantAt: null,
+  lastRewardRejectionReason: null,
+  serverWallet: null,
+  serverWalletSyncedAt: null,
 };
 
 const listeners = new Set<(next: AdManagerState) => void>();
@@ -161,132 +229,354 @@ export function isUsingTestAds(): boolean {
   return isTestAdMode();
 }
 
-let creditsLoaded = false;
+// ──────────────────────────────────────────
+// Reward ledger (v2): single integrity-checked record, serialized mutations
+// ──────────────────────────────────────────
 
-async function loadCredits(): Promise<void> {
-  if (creditsLoaded) return;
-  creditsLoaded = true;
+let ledger: RewardLedgerState | null = null;
+let ledgerSalt: string | null = null;
+let loadPromise: Promise<void> | null = null;
+let mutationChain: Promise<unknown> = Promise.resolve();
+let serverSyncAttempted = false;
+
+function randomHex(bytes: number): string {
+  const out: string[] = [];
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_DOWNLOAD_CREDITS_KEY);
-    if (raw !== null) {
-      const parsed = parseInt(raw, 10);
-      adState.downloadCredits = Number.isFinite(parsed) ? Math.max(0, parsed) : downloadsPerAd();
-    } else {
-      adState.downloadCredits = downloadsPerAd();
-      await persistCredits();
+    const buf = new Uint8Array(bytes);
+    const cryptoObj: any = (globalThis as any).crypto;
+    if (cryptoObj?.getRandomValues) {
+      cryptoObj.getRandomValues(buf);
+      buf.forEach((b) => out.push(b.toString(16).padStart(2, '0')));
+      return out.join('');
     }
   } catch {}
-  try {
-    const [rawPoints, rawHistory, rawCheckIn] = await Promise.all([
-      AsyncStorage.getItem(STORAGE_POINTS_KEY),
-      AsyncStorage.getItem(STORAGE_REWARD_HISTORY_KEY),
-      AsyncStorage.getItem(STORAGE_LAST_CHECKIN_KEY),
-    ]);
-    const pts = rawPoints ? parseInt(rawPoints, 10) : 0;
-    adState.pointsBalance = Number.isFinite(pts) ? Math.max(0, pts) : 0;
-    if (rawHistory) {
-      const parsed = JSON.parse(rawHistory);
-      if (Array.isArray(parsed)) adState.rewardHistory = parsed.slice(0, 50);
-    }
-    adState.lastCheckInDate = rawCheckIn;
-  } catch {}
-  emitState();
+  for (let i = 0; i < bytes; i++) {
+    out.push(Math.floor(Math.random() * 256).toString(16).padStart(2, '0'));
+  }
+  return out.join('');
 }
 
-async function persistRewards(): Promise<void> {
+function generateEventId(prefix: string): string {
+  return `${prefix}_${Date.now().toString(36)}_${ledger?.seq ?? 0}_${randomHex(6)}`;
+}
+
+function syncStateFromLedger(): void {
+  if (!ledger) return;
+  const now = Date.now();
+  adState.totalDownloadsCompleted = ledger.totalDownloadsCompleted;
+  adState.downloadCredits = ledger.credits;
+  adState.pointsBalance = ledger.points;
+  adState.rewardHistory = ledger.history.map((entry) => ({
+    id: entry.id,
+    ts: entry.ts,
+    type: entry.type as RewardHistoryEntry['type'],
+    label: entry.label,
+    creditsDelta: entry.creditsDelta,
+    pointsDelta: entry.pointsDelta,
+  }));
+  adState.lastCheckInDate = ledger.lastCheckInDate;
+  adState.ledgerVersion = ledger.version;
+  adState.ledgerSeq = ledger.seq;
+  adState.ledgerIntegrityStatus = ledger.integrityStatus;
+  adState.migratedFromV1 = ledger.migratedFromV1;
+  adState.clockRollbackDetected =
+    isClockRolledBack(ledger, now) || ledger.lastClockRollbackAt > 0;
+  adState.rewardedGrantsToday =
+    ledger.counterDay < dayKeyFor(effectiveNow(ledger, now))
+      ? 0
+      : ledger.rewardedGrantsToday;
+  adState.nextRewardGrantAt = ledgerNextRewardGrantAt(ledger, now);
+}
+
+async function persistLedger(): Promise<void> {
+  if (!ledger || !ledgerSalt) return;
   try {
     await AsyncStorage.multiSet([
-      [STORAGE_POINTS_KEY, String(adState.pointsBalance)],
-      [STORAGE_REWARD_HISTORY_KEY, JSON.stringify(adState.rewardHistory.slice(0, 50))],
-      [STORAGE_LAST_CHECKIN_KEY, adState.lastCheckInDate ?? ''],
+      [STORAGE_REWARD_LEDGER_SALT_KEY, ledgerSalt],
+      [STORAGE_REWARD_LEDGER_KEY, JSON.stringify(ledger)],
     ]);
   } catch {}
 }
 
-function addRewardHistory(entry: Omit<RewardHistoryEntry, 'id' | 'ts'>): void {
-  adState.rewardHistory = [
-    { ...entry, id: `rw_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, ts: Date.now() },
-    ...adState.rewardHistory,
-  ].slice(0, 50);
+function loadCredits(): Promise<void> {
+  if (ledger) return Promise.resolve();
+  if (loadPromise) return loadPromise;
+  loadPromise = (async () => {
+    const now = Date.now();
+    try {
+      const [rawLedger, rawSalt] = await Promise.all([
+        AsyncStorage.getItem(STORAGE_REWARD_LEDGER_KEY),
+        AsyncStorage.getItem(STORAGE_REWARD_LEDGER_SALT_KEY),
+      ]);
+      if (rawLedger !== null) {
+        let parsed: unknown = null;
+        try {
+          parsed = JSON.parse(rawLedger);
+        } catch {}
+        if (rawSalt && parsed && verifyLedger(parsed, rawSalt).ok) {
+          ledgerSalt = rawSalt;
+          ledger = touchLedger(parsed as RewardLedgerState, now, rawSalt);
+        } else {
+          // Tampered/corrupt (or salt lost): safe floor, never the edited
+          // balance, never zero-blocked downloads. See rewardLedger.js.
+          ledgerSalt = rawSalt && rawSalt.length >= 16 ? rawSalt : randomHex(16);
+          ledger = recoverLedger(parsed, {
+            now,
+            salt: ledgerSalt,
+            defaultCredits: downloadsPerAd(),
+          });
+        }
+        await persistLedger();
+      } else {
+        const [creditsRaw, pointsRaw, historyRaw, lastCheckInRaw, totalDownloadsRaw] =
+          await Promise.all([
+            AsyncStorage.getItem(LEGACY_V1_KEYS.downloadCredits),
+            AsyncStorage.getItem(LEGACY_V1_KEYS.points),
+            AsyncStorage.getItem(LEGACY_V1_KEYS.history),
+            AsyncStorage.getItem(LEGACY_V1_KEYS.lastCheckIn),
+            AsyncStorage.getItem(LEGACY_V1_KEYS.downloadsCount),
+          ]);
+        const hasV1 =
+          creditsRaw !== null ||
+          pointsRaw !== null ||
+          historyRaw !== null ||
+          lastCheckInRaw !== null ||
+          totalDownloadsRaw !== null;
+        ledgerSalt = rawSalt && rawSalt.length >= 16 ? rawSalt : randomHex(16);
+        if (hasV1) {
+          ledger = migrateV1Ledger({
+            creditsRaw,
+            pointsRaw,
+            historyRaw,
+            lastCheckInRaw,
+            totalDownloadsRaw,
+            now,
+            salt: ledgerSalt,
+            defaultCredits: downloadsPerAd(),
+          }).state;
+        } else {
+          ledger = createFreshLedger({
+            now,
+            openingCredits: downloadsPerAd(),
+            salt: ledgerSalt,
+          });
+        }
+        await persistLedger();
+        if (hasV1) {
+          // Delete v1 only after v2 is persisted: prevents re-migration
+          // farming if the v2 record is later deleted.
+          try {
+            await AsyncStorage.multiRemove(Object.values(LEGACY_V1_KEYS));
+          } catch {}
+        }
+      }
+    } catch {
+      // Storage unavailable: in-memory fresh ledger so downloads still work.
+      ledgerSalt = ledgerSalt ?? randomHex(16);
+      ledger =
+        ledger ??
+        createFreshLedger({ now, openingCredits: downloadsPerAd(), salt: ledgerSalt });
+    }
+    syncStateFromLedger();
+    emitState();
+  })();
+  return loadPromise;
 }
 
-async function persistCredits(): Promise<void> {
+/** Serialize all ledger mutations (double-tap / concurrent callers). */
+function mutateLedger(event: RewardLedgerEvent): Promise<ApplyLedgerEventResult> {
+  const run = async (): Promise<ApplyLedgerEventResult> => {
+    await loadCredits();
+    const result = applyLedgerEvent(ledger!, event, Date.now(), ledgerSalt!);
+    if (result.applied) {
+      ledger = result.state;
+      adState.lastRewardRejectionReason = null;
+      await persistLedger();
+    } else if (
+      event.type === 'rewarded_ad' ||
+      event.type === 'daily_checkin' ||
+      event.type === 'points_redeem'
+    ) {
+      adState.lastRewardRejectionReason = result.reason;
+    }
+    syncStateFromLedger();
+    emitState();
+    return result;
+  };
+  const next = mutationChain.then(run, run);
+  mutationChain = next.catch(() => {});
+  return next;
+}
+
+/**
+ * Opportunistic server-wallet sync (phase 1). Fire-and-forget and fail-soft:
+ * offline, undeployed endpoints (404) or an unconfigured server secret must
+ * never affect local credits or downloads. The local ledger remains the
+ * runtime source until the server wallet is deployed and SSV is configured;
+ * server balances are exposed via adState.serverWallet for display/audit.
+ * A migrated v1 balance is claimed on the server exactly once (capped
+ * server-side); fresh installs claim nothing.
+ */
+export async function syncRewardWallet(): Promise<ServerRewardWallet | null> {
   try {
-    await AsyncStorage.setItem(STORAGE_DOWNLOAD_CREDITS_KEY, String(adState.downloadCredits));
-  } catch {}
+    await loadCredits();
+    let wallet = await fetchRewardWallet();
+    if (!wallet) return null;
+    if (ledger?.migratedFromV1) {
+      const claimed = await AsyncStorage.getItem(STORAGE_SERVER_MIGRATION_CLAIMED_KEY).catch(
+        () => null
+      );
+      if (!claimed) {
+        const result = await postRewardWalletEvent({
+          type: 'migration_claim',
+          idempotencyKey: `migration_${ledger.createdAt}_${ledger.seq}`,
+          claimedCredits: ledger.credits,
+          claimedPoints: ledger.points,
+        });
+        if (result.ok) {
+          await AsyncStorage.setItem(STORAGE_SERVER_MIGRATION_CLAIMED_KEY, '1').catch(() => {});
+          wallet = result.wallet ?? wallet;
+        }
+      }
+    }
+    adState.serverWallet = wallet;
+    adState.serverWalletSyncedAt = Date.now();
+    emitState();
+    return wallet;
+  } catch {
+    return null;
+  }
+}
+
+function syncRewardEventToServer(
+  type: 'daily_checkin' | 'points_redeem',
+  idempotencyKey: string
+): void {
+  // Same idempotency key as the local event: server replays are duplicates,
+  // never double-grants. Result only refreshes the server snapshot.
+  void postRewardWalletEvent({ type, idempotencyKey })
+    .then((result) => {
+      if (result.ok && result.wallet) {
+        adState.serverWallet = result.wallet;
+        adState.serverWalletSyncedAt = Date.now();
+        emitState();
+      }
+    })
+    .catch(() => {});
 }
 
 export async function grantDownloadCredits(
   amount = downloadsPerAd(),
-  meta?: { type: RewardHistoryEntry['type']; label: string; pointsDelta?: number }
+  meta?: { type: RewardHistoryEntry['type']; label: string; pointsDelta?: number },
+  opts?: { idempotencyKey?: string }
 ): Promise<number> {
-  await loadCredits();
   const credits = Math.max(0, Math.floor(amount));
-  adState.downloadCredits += credits;
-  if (meta) {
-    const pointsDelta = meta.pointsDelta ?? 0;
-    adState.pointsBalance = Math.max(0, adState.pointsBalance + pointsDelta);
-    addRewardHistory({ type: meta.type, label: meta.label, creditsDelta: credits, pointsDelta });
-    await persistRewards();
-  }
-  await persistCredits();
-  emitState();
+  await mutateLedger({
+    id: opts?.idempotencyKey ?? generateEventId('grant'),
+    type: meta?.type ?? 'grant',
+    label: meta?.label ?? '',
+    creditsDelta: credits,
+    pointsDelta: meta?.pointsDelta ?? 0,
+    recordHistory: Boolean(meta),
+  });
   return adState.downloadCredits;
 }
 
-/** Reward Center: watch a rewarded ad, stack +N credits and points. Repeatable. */
+/** Reward Center: watch a rewarded ad, stack +N credits and points. Repeatable within cooldown/daily cap. */
 export async function watchAdForCredits(): Promise<boolean> {
   if (getIsPro()) return true;
+  await loadCredits();
+  // Pre-check limits before showing an ad so the user never watches one
+  // and then gets denied by the cooldown/daily cap/balance cap.
+  const nextAt = ledgerNextRewardGrantAt(ledger!, Date.now());
+  const effNow = effectiveNow(ledger!, Date.now());
+  if (nextAt === null || nextAt > effNow || ledger!.credits >= MAX_DOWNLOAD_CREDITS) {
+    adState.lastRewardRejectionReason =
+      nextAt === null
+        ? 'daily_reward_cap'
+        : ledger!.credits >= MAX_DOWNLOAD_CREDITS
+          ? 'balance_cap'
+          : 'reward_cooldown';
+    syncStateFromLedger();
+    emitState();
+    return false;
+  }
   const granted = await requestRewardedUnlock('download_credits');
   if (!granted) return false;
   const perAd = downloadsPerAd();
-  await grantDownloadCredits(perAd, {
+  const result = await mutateLedger({
+    id: generateEventId('rewarded'),
     type: 'rewarded_ad',
     label: `Rewarded ad · +${perAd} download credits`,
+    creditsDelta: perAd,
     pointsDelta: POINTS_PER_REWARDED_AD,
   });
-  return true;
-}
-
-function todayKey(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return result.applied;
 }
 
 export function canCheckInToday(): boolean {
-  return adState.lastCheckInDate !== todayKey();
+  if (!ledger) return true;
+  return ledgerCanCheckIn(ledger, Date.now()).ok;
 }
 
 /** Daily check-in: +1 download credit and points, once per calendar day. */
 export async function claimDailyCheckIn(): Promise<boolean> {
-  await loadCredits();
-  if (!canCheckInToday()) return false;
-  adState.lastCheckInDate = todayKey();
-  await grantDownloadCredits(DAILY_CHECKIN_CREDITS, {
+  const eventId = generateEventId('checkin');
+  const result = await mutateLedger({
+    id: eventId,
     type: 'daily_checkin',
     label: `Daily check-in · +${DAILY_CHECKIN_CREDITS} download credit`,
+    creditsDelta: DAILY_CHECKIN_CREDITS,
     pointsDelta: POINTS_PER_CHECKIN,
   });
-  await persistRewards();
-  emitState();
-  return true;
+  if (result.applied) syncRewardEventToServer('daily_checkin', eventId);
+  return result.applied;
 }
 
 /** Redeem points for download credits (points have no cash value). */
 export async function redeemPointsForCredits(): Promise<boolean> {
-  await loadCredits();
-  if (adState.pointsBalance < POINTS_REDEEM_COST) return false;
   const perAd = downloadsPerAd();
-  await grantDownloadCredits(perAd, {
+  const eventId = generateEventId('redeem');
+  const result = await mutateLedger({
+    id: eventId,
     type: 'points_redeem',
     label: `Redeemed ${POINTS_REDEEM_COST} points · +${perAd} download credits`,
+    creditsDelta: perAd,
     pointsDelta: -POINTS_REDEEM_COST,
   });
-  return true;
+  if (result.applied) syncRewardEventToServer('points_redeem', eventId);
+  return result.applied;
 }
 
 export function getDownloadCredits(): number {
   return adState.downloadCredits;
+}
+
+/** Ledger security status for UI/audit; see AdManagerState field docs. */
+export function getRewardLedgerStatus(): {
+  ledgerVersion: number;
+  ledgerSeq: number;
+  ledgerIntegrityStatus: RewardLedgerIntegrityStatus;
+  migratedFromV1: boolean;
+  clockRollbackDetected: boolean;
+  rewardedGrantsToday: number;
+  nextRewardGrantAt: number | null;
+  lastRewardRejectionReason: string | null;
+  serverWallet: ServerRewardWallet | null;
+  serverWalletSyncedAt: number | null;
+} {
+  return {
+    ledgerVersion: adState.ledgerVersion,
+    ledgerSeq: adState.ledgerSeq,
+    ledgerIntegrityStatus: adState.ledgerIntegrityStatus,
+    migratedFromV1: adState.migratedFromV1,
+    clockRollbackDetected: adState.clockRollbackDetected,
+    rewardedGrantsToday: adState.rewardedGrantsToday,
+    nextRewardGrantAt: adState.nextRewardGrantAt,
+    lastRewardRejectionReason: adState.lastRewardRejectionReason,
+    serverWallet: adState.serverWallet,
+    serverWalletSyncedAt: adState.serverWalletSyncedAt,
+  };
 }
 
 type FullscreenOutcome = 'rewarded' | 'closed' | 'unavailable';
@@ -453,10 +743,16 @@ export async function ensureDownloadCredit(onGoPro?: () => void): Promise<boolea
   await loadCredits();
 
   if (adState.downloadCredits > 0) {
-    adState.downloadCredits -= 1;
-    await persistCredits();
-    emitState();
-    return true;
+    const spent = await mutateLedger({
+      id: generateEventId('spend'),
+      type: 'download_spend',
+      creditsDelta: -1,
+      pointsDelta: 0,
+    });
+    if (spent.applied) return true;
+    // Ledger said no (e.g. concurrent spend drained it): fall through to
+    // the unlock prompt instead of blocking the download outright.
+    if (adState.downloadCredits > 0) return true;
   }
 
   const perAd = downloadsPerAd();
@@ -477,14 +773,22 @@ export async function ensureDownloadCredit(onGoPro?: () => void): Promise<boolea
               resolve(false);
               return;
             }
-            await grantDownloadCredits(perAd, {
+            // download_unlock is exempt from stacking cooldown/daily cap
+            // (downloads stay unblocked while native ads are removed) but
+            // is still capped, sequenced and idempotent in the ledger.
+            await mutateLedger({
+              id: generateEventId('unlock'),
               type: 'download_unlock',
               label: `Rewarded ad · +${perAd} download credits`,
+              creditsDelta: perAd,
               pointsDelta: POINTS_PER_REWARDED_AD,
             });
-            adState.downloadCredits = Math.max(0, adState.downloadCredits - 1);
-            await persistCredits();
-            emitState();
+            await mutateLedger({
+              id: generateEventId('spend'),
+              type: 'download_spend',
+              creditsDelta: -1,
+              pointsDelta: 0,
+            });
             resolve(true);
           },
         },
@@ -506,12 +810,6 @@ let initPromise: Promise<void> | null = null;
 export function initializeAdManager(): Promise<void> {
   if (initPromise) return initPromise;
   initPromise = (async () => {
-    try {
-      const rawCount = await AsyncStorage.getItem(STORAGE_AD_DOWNLOADS_COUNT_KEY);
-      if (rawCount) {
-        adState.totalDownloadsCompleted = parseInt(rawCount, 10) || 0;
-      }
-    } catch {}
     await loadCredits();
 
     // Ads must never block or crash app launch (v1.0.24 startup crash):
@@ -527,6 +825,10 @@ export function initializeAdManager(): Promise<void> {
         } catch {}
         adState.isAdSdkInitialized = true;
         emitState();
+        if (!serverSyncAttempted) {
+          serverSyncAttempted = true;
+          void syncRewardWallet();
+        }
       })();
     }, 5000);
     emitState();
@@ -541,15 +843,15 @@ export async function recordDownloadCompletedForAds(): Promise<{
   downloadCount: number;
   downloadCredits: number;
 }> {
-  adState.totalDownloadsCompleted += 1;
-  const count = adState.totalDownloadsCompleted;
-  try {
-    await AsyncStorage.setItem(STORAGE_AD_DOWNLOADS_COUNT_KEY, String(count));
-  } catch {}
-  emitState();
+  await mutateLedger({
+    id: generateEventId('completed'),
+    type: 'download_completed',
+    creditsDelta: 0,
+    pointsDelta: 0,
+  });
   return {
     shouldShowInterstitial: false,
-    downloadCount: count,
+    downloadCount: adState.totalDownloadsCompleted,
     downloadCredits: adState.downloadCredits,
   };
 }
@@ -567,6 +869,8 @@ export function useAdManager(): AdManagerState & {
   claimDailyCheckIn: typeof claimDailyCheckIn;
   redeemPointsForCredits: typeof redeemPointsForCredits;
   canCheckInToday: boolean;
+  syncRewardWallet: typeof syncRewardWallet;
+  getRewardLedgerStatus: typeof getRewardLedgerStatus;
 } {
   const [state, setState] = useState<AdManagerState>(adState);
 
@@ -588,5 +892,7 @@ export function useAdManager(): AdManagerState & {
     claimDailyCheckIn,
     redeemPointsForCredits,
     canCheckInToday: canCheckInToday(),
+    syncRewardWallet,
+    getRewardLedgerStatus,
   };
 }
