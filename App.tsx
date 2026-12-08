@@ -65,6 +65,7 @@ import {
   UpdateCheckResult,
 } from './src/services/update/updateChecker';
 import { AppAlertProvider, showAppAlert } from './src/components/AppAlert';
+import { checkAndFetchOtaUpdate, reloadForOtaUpdate } from './src/services/otaUpdates';
 import { CURRENT_APP_VERSION } from './src/config/updateConfig';
 import { Ionicons, FontAwesome5, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { UserProfileModal } from './src/components/UserProfileModal';
@@ -177,6 +178,20 @@ function AppContent() {
   };
 
   const handleCheckForUpdates = async (isManual: boolean = false) => {
+    // Small JS/UI OTA first (silent on failure); full-APK check below
+    // still runs so native releases are never missed.
+    const ota = await checkAndFetchOtaUpdate();
+    if (ota.status === 'downloaded') {
+      showAppAlert(
+        'Update Ready',
+        'A small update has been downloaded. Restart OmniSaver to apply it now, or it will apply next time you open the app.',
+        [
+          { text: 'Later', style: 'cancel' },
+          { text: 'Restart Now', onPress: () => void reloadForOtaUpdate() },
+        ]
+      );
+      return;
+    }
     try {
       const res = await checkForAppUpdates(isManual);
       if (res.hasUpdate) {

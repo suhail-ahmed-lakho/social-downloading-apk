@@ -28,7 +28,6 @@ yarn-error.*
 
 # macOS
 .DS_Store
-*.pem
 
 # local env files
 .env*.local
@@ -56,3 +55,6 @@ devintell-npm/
 playwright-report/
 test-results/
 blob-report/
+.ota-export/
+*.pem
+!certs/certificate.pem
