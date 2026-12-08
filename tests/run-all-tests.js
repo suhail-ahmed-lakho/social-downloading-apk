@@ -9,6 +9,7 @@ const { runPinterestTests } = require('./pinterest.test');
 const { runProEntitlementTests } = require('./pro-entitlements.test');
 const { runUrlReliabilityTests } = require('./url-reliability.test');
 const { runRewardLedgerTests } = require('./reward-ledger.test');
+const { runRewardAdOutcomeTests } = require('./reward-ad-outcome.test');
 
 async function main() {
   console.log('==================================================');
@@ -77,6 +78,13 @@ async function main() {
     runRewardLedgerTests();
   } catch (err) {
     console.error('❌ Reward ledger tests failed:', err);
+    errors++;
+  }
+
+  try {
+    runRewardAdOutcomeTests();
+  } catch (err) {
+    console.error('❌ Reward ad outcome tests failed:', err);
     errors++;
   }
 
