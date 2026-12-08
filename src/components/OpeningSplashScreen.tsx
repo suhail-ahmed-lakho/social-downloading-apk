@@ -15,6 +15,7 @@ import * as Haptics from 'expo-haptics';
 import { AppLogo } from './AppLogo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, registerThemeStyles } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { CURRENT_APP_VERSION } from '../config/updateConfig';
 
 interface OpeningSplashScreenProps {
@@ -57,6 +58,7 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
     screenScale,
   } = animations;
   const insets = useSafeAreaInsets();
+  const { isLight } = useTheme();
   const finishRef = useRef(onAnimationFinish);
   useEffect(() => {
     finishRef.current = onAnimationFinish;
@@ -281,7 +283,7 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
         },
       ]}
     >
-      <StatusBar style="light" />
+      <StatusBar style={isLight ? 'dark' : 'light'} />
 
       {/* Ambient background glow orb */}
       <View style={styles.ambientOrbContainer} pointerEvents="none">
@@ -356,8 +358,8 @@ export const OpeningSplashScreen: React.FC<OpeningSplashScreenProps> = ({
             <Text style={styles.platformPillText}>4K/MP3</Text>
           </View>
 
-          <View style={[styles.platformPill, { borderColor: 'rgba(0, 242, 254, 0.35)' }]}>
-            <FontAwesome5 name="tiktok" size={10} color="#00F2FE" />
+          <View style={[styles.platformPill, { borderColor: COLORS.accentBorder }]}>
+            <FontAwesome5 name="tiktok" size={10} color={COLORS.tiktok} />
             <Text style={styles.platformPillText}>TikTok</Text>
           </View>
 
@@ -472,7 +474,7 @@ const createStyles = () => StyleSheet.create({
   titlePrefix: {
     fontSize: 28,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: COLORS.textPrimary,
     letterSpacing: -0.6,
   },
   titleAccent: {
@@ -516,7 +518,7 @@ const createStyles = () => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: COLORS.cardBg,
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 20,
@@ -543,7 +545,7 @@ const createStyles = () => StyleSheet.create({
   loaderTrack: {
     width: '100%',
     height: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: COLORS.cardBgLight,
     borderRadius: 2,
     overflow: 'hidden',
     marginBottom: 8,
@@ -574,7 +576,7 @@ const createStyles = () => StyleSheet.create({
   versionText: {
     fontSize: 10,
     fontWeight: '700',
-    color: 'rgba(255, 255, 255, 0.3)',
+    color: COLORS.textMuted,
     letterSpacing: 1.2,
   },
 });

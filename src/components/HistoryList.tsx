@@ -127,16 +127,16 @@ export const HistoryList: React.FC<HistoryListProps> = ({
   const getPlatformIcon = (platform: string) => {
     switch (platform) {
       case 'tiktok':
-        return <FontAwesome5 name="tiktok" size={10} color={COLORS.accentPrimary} />;
+        return <FontAwesome5 name="tiktok" size={10} color="#FFFFFF" />;
       case 'instagram':
-        return <FontAwesome5 name="instagram" size={10} color={COLORS.accentPrimary} />;
+        return <FontAwesome5 name="instagram" size={10} color="#FFFFFF" />;
       case 'youtube':
       case 'youtube_music':
-        return <FontAwesome5 name="youtube" size={10} color={COLORS.accentPrimary} />;
+        return <FontAwesome5 name="youtube" size={10} color="#FFFFFF" />;
       case 'pinterest':
-        return <FontAwesome5 name="pinterest" size={10} color={COLORS.pinterest || '#E60023'} />;
+        return <FontAwesome5 name="pinterest" size={10} color="#FFFFFF" />;
       default:
-        return <Feather name="video" size={10} color={COLORS.textMuted} />;
+        return <Feather name="video" size={10} color="#FFFFFF" />;
     }
   };
 
@@ -394,7 +394,7 @@ const createStyles = () => StyleSheet.create({
     position: 'relative',
     backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: COLORS.cardBorder,
   },
   thumb: {
     width: '100%',

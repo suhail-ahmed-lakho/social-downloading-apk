@@ -227,7 +227,7 @@ export const AlertsScreen: React.FC<AlertsScreenProps> = ({ notificationState })
       ? COLORS.success
       : isAnnouncement
         ? COLORS.accentPrimary
-        : '#38BDF8';
+        : COLORS.info;
     const iconBg = isDownload
       ? 'rgba(52, 211, 153, 0.14)'
       : isAnnouncement

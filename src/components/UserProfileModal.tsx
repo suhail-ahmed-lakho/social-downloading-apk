@@ -204,7 +204,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 style={styles.avatarWrap}
               >
                 {pro.isPro ? (
-                  <MaterialCommunityIcons name="crown" size={24} color="#FFFBEB" />
+                  <MaterialCommunityIcons name="crown" size={24} color="#1C1005" />
                 ) : (
                   <Text style={styles.avatarText}>{avatarChar}</Text>
                 )}
@@ -243,7 +243,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   value={nameInput}
                   onChangeText={setNameInput}
                   placeholder="e.g. Suhail Lakho"
-                  placeholderTextColor="#7E90A7"
+                  placeholderTextColor={COLORS.textMuted}
                   autoFocus
                   maxLength={32}
                   autoCapitalize="words"
@@ -293,7 +293,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     <Ionicons
                       name={copiedField === 'guestId' ? 'checkmark' : 'copy-outline'}
                       size={13}
-                      color={copiedField === 'guestId' ? '#34D399' : COLORS.textMuted}
+                      color={copiedField === 'guestId' ? COLORS.success : COLORS.textMuted}
                     />
                   </Pressable>
                 </View>
@@ -313,7 +313,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     <Ionicons
                       name={copiedField === 'deviceId' ? 'checkmark' : 'copy-outline'}
                       size={13}
-                      color={copiedField === 'deviceId' ? '#34D399' : COLORS.textMuted}
+                      color={copiedField === 'deviceId' ? COLORS.success : COLORS.textMuted}
                     />
                   </Pressable>
                 </View>
@@ -331,13 +331,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <View
                   style={[
                     styles.subIconWrap,
-                    { backgroundColor: pro.isPro ? 'rgba(251, 191, 36, 0.15)' : 'rgba(100, 116, 139, 0.15)' },
+                    { backgroundColor: pro.isPro ? COLORS.goldSoft : COLORS.cardBgLight },
                   ]}
                 >
                   <MaterialCommunityIcons
                     name={pro.isPro ? 'crown' : 'shield-outline'}
                     size={20}
-                    color={pro.isPro ? '#FBBF24' : '#93A5BB'}
+                    color={pro.isPro ? COLORS.gold : COLORS.textMuted}
                   />
                 </View>
                 <View>
@@ -352,9 +352,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   {
                     backgroundColor: pro.isPro
                       ? remaining.isGrace
-                        ? 'rgba(251, 191, 36, 0.2)'
-                        : 'rgba(52, 211, 153, 0.2)'
-                      : 'rgba(100, 116, 139, 0.2)',
+                        ? COLORS.warningSoft
+                        : COLORS.successSoft
+                      : COLORS.cardBgLight,
                   },
                 ]}
               >
@@ -364,9 +364,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     {
                       backgroundColor: pro.isPro
                         ? remaining.isGrace
-                          ? '#FBBF24'
-                          : '#34D399'
-                        : '#93A5BB',
+                          ? COLORS.warning
+                          : COLORS.success
+                        : COLORS.textMuted,
                     },
                   ]}
                 />
@@ -376,9 +376,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     {
                       color: pro.isPro
                         ? remaining.isGrace
-                          ? '#E8C87A'
-                          : '#34D399'
-                        : '#93A5BB',
+                          ? COLORS.warning
+                          : COLORS.success
+                        : COLORS.textSecondary,
                     },
                   ]}
                 >
@@ -405,9 +405,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   color={
                     pro.isPro
                       ? remaining.isGrace
-                        ? '#FBBF24'
-                        : '#34D399'
-                      : '#93A5BB'
+                        ? COLORS.warning
+                        : COLORS.success
+                      : COLORS.textMuted
                   }
                 />
                 <View style={{ flex: 1 }}>
@@ -420,9 +420,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       {
                         color: pro.isPro
                           ? remaining.isGrace
-                            ? '#E8C87A'
-                            : '#34D399'
-                          : '#E2E8F0',
+                            ? COLORS.warning
+                            : COLORS.success
+                          : COLORS.textPrimary,
                       },
                     ]}
                   >
@@ -520,7 +520,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     end={{ x: 1, y: 0 }}
                     style={styles.upgradeBtnGradient}
                   >
-                    <MaterialCommunityIcons name="crown" size={16} color="#FFFBEB" />
+                    <MaterialCommunityIcons name="crown" size={16} color={COLORS.onGold} />
                     <Text style={styles.upgradeBtnText}>Upgrade to Pro (Rs. 150/mo)</Text>
                   </LinearGradient>
                 </Pressable>
@@ -552,8 +552,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 void Haptics.selectionAsync();
                 setMode(value ? 'light' : 'dark');
               }}
-              trackColor={{ false: '#334155', true: '#67E8F9' }}
-              thumbColor={isLight ? '#FFFFFF' : '#E2E8F0'}
+              trackColor={{ false: COLORS.cardBorderLight, true: COLORS.accentPrimary }}
+              thumbColor="#FFFFFF"
               accessibilityLabel="Toggle light theme"
             />
           </View>
@@ -603,7 +603,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             onPress={() => void handleOpenWhatsAppSupport()}
           >
             <View style={styles.whatsappIconWrap}>
-              <Ionicons name="logo-whatsapp" size={24} color="#25D366" />
+              <Ionicons name="logo-whatsapp" size={24} color={COLORS.success} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.whatsappTitle}>WhatsApp VIP Desk</Text>
@@ -634,13 +634,13 @@ const createStyles = () => StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
+    borderBottomColor: COLORS.cardBorder,
   },
   closeBtn: {
     width: 44,
     height: 44,
     borderRadius: 18,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: COLORS.cardBgLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -655,7 +655,7 @@ const createStyles = () => StyleSheet.create({
   topTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: COLORS.textPrimary,
     letterSpacing: -0.3,
   },
   planBadgeMini: {
@@ -666,7 +666,8 @@ const createStyles = () => StyleSheet.create({
   planBadgeMiniText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#FFFFFF',
+    // Badge fill (planMeta.badgeColor) is bright in both themes.
+    color: '#171717',
     letterSpacing: 0.4,
   },
   topSubtitle: {
@@ -689,7 +690,7 @@ const createStyles = () => StyleSheet.create({
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
+    borderColor: COLORS.cardBorder,
     marginBottom: 20,
   },
   userHeaderRow: {
@@ -720,7 +721,7 @@ const createStyles = () => StyleSheet.create({
   userNameText: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: COLORS.textPrimary,
     letterSpacing: -0.3,
   },
   editPencilBtn: {
@@ -740,7 +741,7 @@ const createStyles = () => StyleSheet.create({
     marginTop: 14,
     paddingTop: 14,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: COLORS.cardBorder,
   },
   editorLabel: {
     fontSize: 12,
@@ -755,7 +756,7 @@ const createStyles = () => StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    color: '#FFFFFF',
+    color: COLORS.textPrimary,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -790,7 +791,7 @@ const createStyles = () => StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: COLORS.cardBgLight,
   },
   cancelNameBtnText: {
     fontSize: 12,
@@ -818,7 +819,7 @@ const createStyles = () => StyleSheet.create({
     borderRadius: 10,
     padding: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: COLORS.cardBorder,
   },
   idBoxLabel: {
     fontSize: 10,
@@ -835,7 +836,7 @@ const createStyles = () => StyleSheet.create({
   idBoxValue: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#E2E8F0',
+    color: COLORS.textPrimary,
     fontVariant: ['tabular-nums'],
   },
   copySmallBtn: {
@@ -854,7 +855,7 @@ const createStyles = () => StyleSheet.create({
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
+    borderColor: COLORS.cardBorder,
     marginBottom: 20,
   },
   subCardPro: {
@@ -881,7 +882,7 @@ const createStyles = () => StyleSheet.create({
   subPlanTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: COLORS.textPrimary,
   },
   subPlanDesc: {
     fontSize: 11,
@@ -923,7 +924,7 @@ const createStyles = () => StyleSheet.create({
   countdownFreeBox: {
     backgroundColor: COLORS.bg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: COLORS.cardBorder,
   },
   countdownRow: {
     flexDirection: 'row',
@@ -948,7 +949,7 @@ const createStyles = () => StyleSheet.create({
     marginTop: 8,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.05)',
+    borderTopColor: COLORS.cardBorder,
   },
   expiryDateLabel: {
     fontSize: 11,
@@ -971,7 +972,7 @@ const createStyles = () => StyleSheet.create({
   },
   graceAlertText: {
     fontSize: 11,
-    color: '#FDE68A',
+    color: COLORS.warning,
     flex: 1,
     lineHeight: 15,
   },
@@ -980,7 +981,7 @@ const createStyles = () => StyleSheet.create({
     gap: 8,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: COLORS.cardBorder,
   },
   perkRow: {
     flexDirection: 'row',
@@ -1043,7 +1044,7 @@ const createStyles = () => StyleSheet.create({
   upgradeBtnText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#FFFBEB',
+    color: COLORS.onGold,
   },
   whatsappCard: {
     flexDirection: 'row',
@@ -1066,7 +1067,7 @@ const createStyles = () => StyleSheet.create({
   whatsappTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: COLORS.textPrimary,
   },
   whatsappSub: {
     fontSize: 11,
@@ -1081,7 +1082,7 @@ const createStyles = () => StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
     borderRadius: 20,
-    padding: 16,
+    padding: 18,
     marginBottom: 10,
   },
   themeIconWrap: {
@@ -1103,7 +1104,7 @@ const createStyles = () => StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
     borderRadius: 999,
-    padding: 5,
+    padding: 7,
     marginBottom: 20,
   },
   themeSegmentBtn: {
@@ -1112,7 +1113,7 @@ const createStyles = () => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderRadius: 999,
   },
   themeSegmentBtnActive: { backgroundColor: COLORS.accentDark },

@@ -690,9 +690,9 @@ const createStyles = () => StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: COLORS.cardBgLight,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
+    borderColor: COLORS.cardBorder,
   },
   limitBadgePro: {
     backgroundColor: 'rgba(34, 211, 238, 0.15)',

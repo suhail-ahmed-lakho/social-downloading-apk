@@ -29,7 +29,7 @@ export const PlatformPills: React.FC<PlatformPillsProps> = ({
       iconName: 'musical-notes',
       isIonicons: true,
       badge: 'MP3',
-      accentColor: '#22D3EE',
+      accentColor: COLORS.info,
     },
     {
       id: 'youtube' as const,
@@ -37,7 +37,7 @@ export const PlatformPills: React.FC<PlatformPillsProps> = ({
       iconName: 'youtube',
       isIonicons: false,
       badge: '4K/HD',
-      accentColor: '#FF0000',
+      accentColor: COLORS.youtubeDark,
     },
     {
       id: 'tiktok' as const,
@@ -45,7 +45,7 @@ export const PlatformPills: React.FC<PlatformPillsProps> = ({
       iconName: 'tiktok',
       isIonicons: false,
       badge: 'No Mark',
-      accentColor: '#00F2FE',
+      accentColor: COLORS.tiktok,
     },
     {
       id: 'instagram' as const,
@@ -53,7 +53,7 @@ export const PlatformPills: React.FC<PlatformPillsProps> = ({
       iconName: 'instagram',
       isIonicons: false,
       badge: 'Reels',
-      accentColor: '#E1306C',
+      accentColor: COLORS.instagramPurple,
     },
     {
       id: 'pinterest' as const,

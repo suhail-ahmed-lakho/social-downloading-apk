@@ -59,7 +59,7 @@ export const UrlInputBar: React.FC<UrlInputBarProps> = ({
       case 'tiktok':
         return (
           <View style={[styles.platformIconFrame, { backgroundColor: 'rgba(0, 242, 254, 0.12)' }]}>
-            <FontAwesome5 name="tiktok" size={13} color="#00F2FE" />
+            <FontAwesome5 name="tiktok" size={13} color={COLORS.tiktok} />
           </View>
         );
       case 'instagram':

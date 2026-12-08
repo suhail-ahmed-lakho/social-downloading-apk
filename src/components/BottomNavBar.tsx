@@ -114,7 +114,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
                   <Ionicons
                     name={isActive ? tab.activeIcon : tab.icon}
                     size={21}
-                    color={isActive ? COLORS.accentPrimary : '#93A5BB'}
+                    color={isActive ? COLORS.accentPrimary : COLORS.textMuted}
                   />
                 </View>
 

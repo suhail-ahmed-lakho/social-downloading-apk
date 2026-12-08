@@ -33,6 +33,11 @@ export const RewardCenterScreen: React.FC<RewardCenterScreenProps> = ({ onOpenPr
   const perAd = downloadsPerAd();
   const progressToRedeem = Math.min(1, ads.pointsBalance / POINTS_REDEEM_COST);
   const creditsProgress = Math.min(1, ads.downloadCredits / Math.max(1, perAd));
+  const pointsNeeded = Math.max(0, POINTS_REDEEM_COST - ads.pointsBalance);
+  const totalCreditsEarned = ads.rewardHistory.reduce(
+    (sum, entry) => sum + Math.max(0, entry.creditsDelta),
+    0
+  );
 
   const handleWatchAd = async () => {
     if (busy) return;
@@ -88,8 +93,8 @@ export const RewardCenterScreen: React.FC<RewardCenterScreenProps> = ({ onOpenPr
     >
       <Text style={styles.heading}>Reward Center</Text>
       <Text style={styles.subheading}>
-        Earn download credits and points. Points work inside OmniSaver only — for downloads and
-        possible Pro offers later. They have no cash value.
+        Credits unlock downloads. Points build toward bonus credits. Both stay inside OmniSaver
+        and have no cash value.
       </Text>
 
       {pro.isPro ? (
@@ -111,20 +116,20 @@ export const RewardCenterScreen: React.FC<RewardCenterScreenProps> = ({ onOpenPr
           style={styles.balanceCard}
         >
           <Ionicons name="cloud-download" size={20} color="#FFFFFF" />
-          <Text style={styles.balanceValue} testID="reward-credits-balance">
+          <Text style={[styles.balanceValue, styles.balanceValueOnAccent]} testID="reward-credits-balance">
             {pro.isPro ? '∞' : ads.downloadCredits}
           </Text>
-          <Text style={styles.balanceLabel}>Download credits</Text>
+          <Text style={[styles.balanceLabel, styles.balanceLabelOnAccent]}>Download credits</Text>
           <View style={styles.progressTrack}>
             <View style={[styles.progressFill, { width: `${creditsProgress * 100}%` }]} />
           </View>
-          <Text style={styles.balanceHint}>
+          <Text style={[styles.balanceHint, styles.balanceHintOnAccent]}>
             {pro.isPro ? 'Unlimited with Pro' : `${ads.downloadCredits} downloads ready`}
           </Text>
         </LinearGradient>
 
         <View style={[styles.balanceCard, styles.pointsCard]}>
-          <Ionicons name="star" size={20} color={COLORS.gold} />
+          <Ionicons name="ticket-outline" size={20} color={COLORS.gold} />
           <Text style={styles.balanceValue} testID="reward-points-balance">
             {ads.pointsBalance}
           </Text>
@@ -139,8 +144,22 @@ export const RewardCenterScreen: React.FC<RewardCenterScreenProps> = ({ onOpenPr
             />
           </View>
           <Text style={styles.balanceHint}>
-            {ads.pointsBalance}/{POINTS_REDEEM_COST} to redeem +{perAd} credits
+            {pointsNeeded === 0 ? `Ready to redeem +${perAd} credits` : `${pointsNeeded} points to +${perAd} credits`}
           </Text>
+        </View>
+      </View>
+
+      <View style={styles.summaryCard}>
+        <View style={styles.summaryItem}>
+          <Ionicons name="shield-checkmark-outline" size={19} color={COLORS.accentPrimary} />
+          <Text style={styles.summaryTitle}>Protected balance</Text>
+          <Text style={styles.summaryText}>Rewards are checked before credits are added.</Text>
+        </View>
+        <View style={styles.summaryDivider} />
+        <View style={styles.summaryItem}>
+          <Ionicons name="layers-outline" size={19} color={COLORS.accentPrimary} />
+          <Text style={styles.summaryTitle}>{totalCreditsEarned} earned</Text>
+          <Text style={styles.summaryText}>Credits stack in your recent history.</Text>
         </View>
       </View>
 
@@ -150,7 +169,8 @@ export const RewardCenterScreen: React.FC<RewardCenterScreenProps> = ({ onOpenPr
         onPress={() => void handleWatchAd()}
         disabled={busy !== null || pro.isPro}
         accessibilityRole="button"
-        accessibilityLabel={`Watch ad to earn ${perAd} download credits`}
+        accessibilityLabel={`Earn ${perAd} download credits`}
+        accessibilityState={{ disabled: busy !== null || pro.isPro, busy: busy === 'ad' }}
         testID="reward-watch-ad"
       >
         <LinearGradient
@@ -165,9 +185,9 @@ export const RewardCenterScreen: React.FC<RewardCenterScreenProps> = ({ onOpenPr
             <>
               <Ionicons name="play-circle" size={22} color="#FFFFFF" />
               <View style={styles.btnCopy}>
-                <Text style={styles.primaryBtnText}>Watch ad · +{perAd} download credits</Text>
+                <Text style={styles.primaryBtnText}>Earn +{perAd} download credits</Text>
                 <Text style={styles.primaryBtnSub}>
-                  +{POINTS_PER_REWARDED_AD} points · credits stack, watch again anytime
+                  +{POINTS_PER_REWARDED_AD} points · credits stack for later
                 </Text>
               </View>
             </>
@@ -186,6 +206,7 @@ export const RewardCenterScreen: React.FC<RewardCenterScreenProps> = ({ onOpenPr
           disabled={!ads.canCheckInToday || busy !== null}
           accessibilityRole="button"
           accessibilityLabel="Claim daily check-in bonus"
+          accessibilityState={{ disabled: !ads.canCheckInToday || busy !== null, busy: busy === 'checkin' }}
           testID="reward-checkin"
         >
           <Ionicons name="calendar" size={20} color={COLORS.accentPrimary} />
@@ -207,6 +228,7 @@ export const RewardCenterScreen: React.FC<RewardCenterScreenProps> = ({ onOpenPr
           disabled={busy !== null}
           accessibilityRole="button"
           accessibilityLabel={`Redeem ${POINTS_REDEEM_COST} points for ${perAd} download credits`}
+          accessibilityState={{ disabled: busy !== null, busy: busy === 'redeem' }}
           testID="reward-redeem"
         >
           <Ionicons name="gift" size={20} color={COLORS.gold} />
@@ -239,7 +261,7 @@ export const RewardCenterScreen: React.FC<RewardCenterScreenProps> = ({ onOpenPr
         <View style={styles.emptyCard}>
           <Ionicons name="time-outline" size={20} color={COLORS.textMuted} />
           <Text style={styles.emptyText}>
-            Nothing earned yet. Watch an ad or claim today&apos;s check-in to start.
+            Nothing earned yet. Earn credits or claim today&apos;s check-in to start.
           </Text>
         </View>
       ) : (
@@ -328,6 +350,22 @@ const createStyles = () => StyleSheet.create({
   balanceValue: { fontSize: 32, fontWeight: '800', color: COLORS.textPrimary, marginTop: 2 },
   balanceLabel: { fontSize: 12.5, fontWeight: '700', color: COLORS.textSecondary },
   balanceHint: { fontSize: 11.5, color: COLORS.textMuted },
+  balanceValueOnAccent: { color: '#FFFFFF' },
+  balanceLabelOnAccent: { color: 'rgba(255,255,255,0.92)' },
+  balanceHintOnAccent: { color: 'rgba(255,255,255,0.82)' },
+  summaryCard: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.cardBg,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+  },
+  summaryItem: { flex: 1, gap: 3 },
+  summaryDivider: { width: 1, backgroundColor: COLORS.cardBorder, marginHorizontal: SPACING.md },
+  summaryTitle: { fontSize: 13.5, fontWeight: '800', color: COLORS.textPrimary },
+  summaryText: { fontSize: 11.5, lineHeight: 15, color: COLORS.textSecondary },
   progressTrack: {
     height: 6,
     borderRadius: RADIUS.pill,

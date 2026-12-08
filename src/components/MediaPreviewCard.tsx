@@ -66,13 +66,13 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
         return {
           name: 'TikTok',
           badgeText: 'NO WATERMARK',
-          icon: <FontAwesome5 name="tiktok" size={11} color={COLORS.accentPrimary} />,
+          icon: <FontAwesome5 name="tiktok" size={11} color="#FFFFFF" />,
         };
       case 'instagram':
         return {
           name: 'Instagram',
           badgeText: 'REEL / POST',
-          icon: <FontAwesome5 name="instagram" size={11} color={COLORS.accentPrimary} />,
+          icon: <FontAwesome5 name="instagram" size={11} color="#FFFFFF" />,
         };
       case 'youtube':
       case 'youtube_music': {
@@ -87,7 +87,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
               : isShorts
                 ? 'SHORTS / HD'
                 : 'VIDEO / HD',
-          icon: <FontAwesome5 name="youtube" size={11} color={COLORS.accentPrimary} />,
+          icon: <FontAwesome5 name="youtube" size={11} color="#FFFFFF" />,
         };
       }
       case 'pinterest':
@@ -99,13 +99,13 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
         return {
           name: 'Pinterest',
           badgeText: isPhoto ? 'PIN / PHOTO' : 'PIN / HD VIDEO',
-          icon: <FontAwesome5 name="pinterest" size={11} color={COLORS.pinterest || '#E60023'} />,
+          icon: <FontAwesome5 name="pinterest" size={11} color="#FFFFFF" />,
         };
       default:
         return {
           name: 'Video',
           badgeText: 'HD STREAM',
-          icon: <Feather name="video" size={11} color={COLORS.accentPrimary} />,
+          icon: <Feather name="video" size={11} color="#FFFFFF" />,
         };
     }
   };
@@ -150,7 +150,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
       const imgBadge = ext === '.png' ? 'PNG' : ext === '.webp' ? 'WEBP' : 'IMAGE';
       return {
         badge: imgBadge,
-        color: '#EC4899',
+        color: COLORS.instagramPurple,
         bg: 'rgba(236, 72, 153, 0.16)',
         borderColor: 'rgba(236, 72, 153, 0.45)',
         icon: 'image' as const,
@@ -171,7 +171,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
     if (text.includes('2k') || text.includes('1440')) {
       return {
         badge: '2K',
-        color: '#06B6D4',
+        color: COLORS.info,
         bg: 'rgba(6, 182, 212, 0.16)',
         borderColor: 'rgba(6, 182, 212, 0.45)',
         icon: 'film' as const,
@@ -181,7 +181,7 @@ export const MediaPreviewCard: React.FC<MediaPreviewCardProps> = ({
     if (text.includes('1080') || text.includes('full hd')) {
       return {
         badge: '1080P',
-        color: '#3B82F6',
+        color: COLORS.info,
         bg: 'rgba(59, 130, 246, 0.16)',
         borderColor: 'rgba(59, 130, 246, 0.45)',
         icon: 'videocam' as const,
@@ -630,7 +630,8 @@ const createStyles = () => StyleSheet.create({
     gap: 6,
   },
   platformBadgeText: {
-    color: COLORS.textPrimary,
+    // Badge background is fixed dark in both themes.
+    color: '#FFFFFF',
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.4,
@@ -647,7 +648,8 @@ const createStyles = () => StyleSheet.create({
     borderColor: COLORS.cardBorder,
   },
   durationText: {
-    color: COLORS.textPrimary,
+    // Badge background is fixed dark in both themes.
+    color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '600',
   },
@@ -851,12 +853,12 @@ const createStyles = () => StyleSheet.create({
     letterSpacing: 0.5,
   },
   extChip: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: COLORS.cardBgLight,
     paddingHorizontal: 6,
     paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: COLORS.cardBorder,
   },
   extChipText: {
     fontSize: 9,

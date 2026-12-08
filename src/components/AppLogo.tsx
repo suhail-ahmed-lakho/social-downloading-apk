@@ -56,7 +56,7 @@ const createStyles = () => StyleSheet.create({
   },
   withBorder: {
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
+    borderColor: COLORS.cardBorder,
     shadowColor: '#22D3EE',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,

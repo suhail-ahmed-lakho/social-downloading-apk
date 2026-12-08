@@ -3,6 +3,7 @@ import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, RADIUS, SPACING, registerThemeStyles } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 
 export interface AppAlertButton {
   text: string;
@@ -64,6 +65,9 @@ function iconForTitle(title: string): { name: keyof typeof Ionicons.glyphMap; to
 }
 
 export const AppAlertProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // Subscribe to theme changes so an open alert repaints in place too
+  // (this provider sits outside AppContent's re-render cascade).
+  useTheme();
   const [queue, setQueue] = useState<AppAlertRequest[]>(() =>
     pendingQueue.splice(0, pendingQueue.length)
   );

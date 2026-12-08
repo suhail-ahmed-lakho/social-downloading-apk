@@ -57,7 +57,7 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
   const renderPlatformBadge = (item: DownloadQueueItem) => {
     switch (item.platform) {
       case 'tiktok':
-        return <FontAwesome5 name="tiktok" size={11} color="#00F2FE" />;
+        return <FontAwesome5 name="tiktok" size={11} color={COLORS.tiktok} />;
       case 'instagram':
         return <FontAwesome5 name="instagram" size={11} color="#E1306C" />;
       case 'youtube':
@@ -519,7 +519,7 @@ const createStyles = () => StyleSheet.create({
   },
   notifPromptText: {
     flex: 1,
-    color: '#FDE68A',
+    color: COLORS.warning,
     fontSize: 11.5,
     lineHeight: 16,
   },
@@ -531,7 +531,7 @@ const createStyles = () => StyleSheet.create({
     borderRadius: RADIUS.md,
   },
   notifPromptBtnText: {
-    color: '#070B14',
+    color: COLORS.onGold,
     fontSize: 11.5,
     fontWeight: '800',
   },
@@ -691,7 +691,7 @@ const createStyles = () => StyleSheet.create({
   },
   errorText: {
     flex: 1,
-    color: '#FCA5A5',
+    color: COLORS.danger,
     fontSize: 11.5,
   },
   actionsRow: {

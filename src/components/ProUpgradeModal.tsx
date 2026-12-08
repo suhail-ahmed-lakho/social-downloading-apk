@@ -375,7 +375,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                     <Ionicons
                       name={copiedField === 'deviceId' ? 'checkmark' : 'copy-outline'}
                       size={14}
-                      color="#FFFFFF"
+                      color={COLORS.textPrimary}
                     />
                     <Text style={styles.deviceCopyText}>
                       {copiedField === 'deviceId' ? 'Copied' : 'Copy ID'}
@@ -502,11 +502,11 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                         <FontAwesome5
                           name={ch.id === 'bank' ? 'university' : 'wallet'}
                           size={15}
-                          color={ch.color}
+                          color={COLORS.accentPrimary}
                         />
                         <Text style={styles.channelName}>{ch.name}</Text>
                         <View style={[styles.channelBadge, { backgroundColor: `${ch.color}22` }]}>
-                          <Text style={[styles.channelBadgeText, { color: ch.color }]}>{ch.badge}</Text>
+                          <Text style={[styles.channelBadgeText, { color: COLORS.textPrimary }]}>{ch.badge}</Text>
                         </View>
                       </View>
 
@@ -531,7 +531,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                         <Ionicons
                           name={copiedField === ch.id ? 'checkmark' : 'copy-outline'}
                           size={12}
-                          color="#FFFFFF"
+                          color={COLORS.textPrimary}
                         />
                         <Text style={styles.copyPillText}>
                           {copiedField === ch.id ? 'Copied' : 'Copy'}
@@ -558,13 +558,13 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                 <View style={styles.proofSummary}>
                   <Text style={styles.proofSummaryTitle}>Ready to Submit Verification:</Text>
                   <Text style={styles.proofSummaryLine}>
-                    • Plan: <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{PRO_PRICING[selectedPlan].title} ({PRO_PRICING[selectedPlan].price} / {PRO_PRICING[selectedPlan].duration})</Text>
+                    • Plan: <Text style={{ color: COLORS.textPrimary, fontWeight: '700' }}>{PRO_PRICING[selectedPlan].title} ({PRO_PRICING[selectedPlan].price} / {PRO_PRICING[selectedPlan].duration})</Text>
                   </Text>
                   <Text style={styles.proofSummaryLine}>
-                    • Payment Method: <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{getLivePaymentChannels().find((c) => c.id === selectedChannel)?.name || selectedChannel}</Text>
+                    • Payment Method: <Text style={{ color: COLORS.textPrimary, fontWeight: '700' }}>{getLivePaymentChannels().find((c) => c.id === selectedChannel)?.name || selectedChannel}</Text>
                   </Text>
                   <Text style={styles.proofSummaryLine}>
-                    • Device Hardware ID: <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{pro.deviceId}</Text>
+                    • Device Hardware ID: <Text style={{ color: COLORS.textPrimary, fontWeight: '700' }}>{pro.deviceId}</Text>
                   </Text>
                 </View>
 
@@ -593,7 +593,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                   style={{ marginTop: 14, alignItems: 'center' }}
                   onPress={handleOpenWhatsAppSupport}
                 >
-                  <Text style={{ color: '#25D366', fontSize: 13, fontWeight: '600' }}>
+                  <Text style={{ color: COLORS.success, fontSize: 13, fontWeight: '600' }}>
                     Need help with payment? Chat with WhatsApp Support ›
                   </Text>
                 </Pressable>
@@ -721,7 +721,7 @@ const createStyles = () => StyleSheet.create({
   selectedPlanTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: COLORS.textPrimary,
   },
   selectedPlanSubtitle: {
     fontSize: 11,
@@ -734,7 +734,7 @@ const createStyles = () => StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: COLORS.cardBgLight,
   },
   changePlanBtnText: {
     fontSize: 11,
@@ -765,7 +765,7 @@ const createStyles = () => StyleSheet.create({
   activePlanHeroTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: COLORS.textPrimary,
   },
   activePlanHeroBadge: {
     paddingHorizontal: 7,
@@ -775,7 +775,8 @@ const createStyles = () => StyleSheet.create({
   activePlanHeroBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#FFFFFF',
+    // Badge fill (planMeta.badgeColor) is bright in both themes.
+    color: '#171717',
   },
   activePlanHeroCountdown: {
     fontSize: 13,
@@ -1005,7 +1006,7 @@ const createStyles = () => StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: COLORS.cardBorder,
   },
   deviceCodeText: {
     fontSize: 14,
@@ -1025,7 +1026,7 @@ const createStyles = () => StyleSheet.create({
   },
   deviceCopyText: {
     fontSize: 11,
-    color: '#FFFFFF',
+    color: COLORS.textPrimary,
     fontWeight: '600',
   },
   inputCard: {
@@ -1046,7 +1047,7 @@ const createStyles = () => StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: COLORS.cardBorder,
     paddingHorizontal: 14,
     paddingVertical: 12,
     color: COLORS.textPrimary,
@@ -1146,7 +1147,7 @@ const createStyles = () => StyleSheet.create({
     borderRadius: 10,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: COLORS.cardBorder,
     gap: 8,
   },
   accountNumberLabel: {
@@ -1177,7 +1178,7 @@ const createStyles = () => StyleSheet.create({
   },
   copyPillText: {
     fontSize: 11,
-    color: '#FFFFFF',
+    color: COLORS.textPrimary,
     fontWeight: '600',
   },
   proofSummary: {
