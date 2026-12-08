@@ -207,7 +207,7 @@ export function getPlanDisplayMeta(
 }
 
 export const PRO_LIMITS = {
-  FREE_DAILY_PRIVATE_CAPTURES: 2,
+  FREE_DAILY_PRIVATE_CAPTURES: 3,
   MONTHLY_DAYS: 30,
   QUARTERLY_DAYS: 90,
   YEARLY_DAYS: 365,

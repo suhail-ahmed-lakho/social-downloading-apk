@@ -2,7 +2,7 @@
   "expo": {
     "name": "OmniSaver",
     "slug": "media-downloader",
-    "version": "1.0.25",
+    "version": "1.0.26",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -34,7 +34,7 @@
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
       "predictiveBackGestureEnabled": false,
-      "versionCode": 10025
+      "versionCode": 10026
     },
     "plugins": [
       [

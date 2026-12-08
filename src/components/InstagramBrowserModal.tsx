@@ -60,7 +60,7 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
     if (!captureCheck.allowed) {
       showAppAlert(
         'Daily Free Limit Reached',
-        'Free users can capture 2 private videos per day in the in-app browser.\n\nWatch a short ad for an extra capture, or upgrade to OmniSaver PRO for unlimited private captures!',
+        'Free users can capture 3 private videos per day in the in-app browser.\n\nWatch a short ad for an extra capture, or upgrade to OmniSaver PRO for unlimited private captures!',
         [
           {
             text: 'Watch Ad for +1 Capture',
@@ -494,12 +494,12 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
               <Text style={styles.titleText}>Instagram Downloader</Text>
               <View style={[styles.limitBadge, pro.isPro && styles.limitBadgePro]}>
                 <Text style={[styles.limitBadgeText, pro.isPro && styles.limitBadgeTextPro]}>
-                  {pro.isPro ? 'PRO UNLIMITED' : `${Math.max(0, 2 - pro.dailyFreePrivateCaptures)}/2 FREE`}
+                  {pro.isPro ? 'PRO UNLIMITED' : `${Math.max(0, 3 - pro.dailyFreePrivateCaptures)}/3 FREE`}
                 </Text>
               </View>
             </View>
             <Text style={styles.subText} numberOfLines={1}>
-              {pro.isPro ? 'Pro • Unlimited in-app captures' : 'Free users get 2 private captures per day'}
+              {pro.isPro ? 'Pro • Unlimited in-app captures' : 'Free users get 3 private captures per day, then a rewarded ad'}
             </Text>
           </View>
 
@@ -514,8 +514,10 @@ export const InstagramBrowserModal: React.FC<InstagramBrowserModalProps> = ({
         {/* Loading Indicator */}
         {isLoadingPage && (
           <View style={styles.pageLoader}>
-            <ActivityIndicator size="small" color={COLORS.accentPrimary} />
-            <Text style={styles.loaderText}>Loading Instagram Page...</Text>
+            <View style={styles.loaderTrack}>
+              <View style={styles.loaderFill} />
+            </View>
+            <Text style={styles.loaderText}>Loading Instagram…</Text>
           </View>
         )}
 
@@ -710,12 +712,24 @@ const createStyles = () => StyleSheet.create({
     marginTop: 2,
   },
   pageLoader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 6,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: 8,
+    backgroundColor: COLORS.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.cardBorder,
+    gap: 6,
+  },
+  loaderTrack: {
+    height: 3,
+    borderRadius: RADIUS.pill,
     backgroundColor: COLORS.cardBgLight,
-    gap: 8,
+    overflow: 'hidden',
+  },
+  loaderFill: {
+    height: '100%',
+    width: '45%',
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.accentPrimary,
   },
   loaderText: {
     color: COLORS.textSecondary,
