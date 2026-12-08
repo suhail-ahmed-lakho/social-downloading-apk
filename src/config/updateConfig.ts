@@ -15,8 +15,8 @@ export interface AppReleaseManifest {
   changelog: string[];
 }
 
-export const CURRENT_APP_VERSION = '1.0.27';
-export const CURRENT_VERSION_CODE = 10027;
+export const CURRENT_APP_VERSION = '1.0.28';
+export const CURRENT_VERSION_CODE = 10028;
 
 export const UPDATE_CONFIG = {
   // Current installed app version
