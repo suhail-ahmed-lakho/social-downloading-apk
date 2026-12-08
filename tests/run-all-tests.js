@@ -8,6 +8,7 @@ const { runTelemetryTests } = require('./download-telemetry.test');
 const { runPinterestTests } = require('./pinterest.test');
 const { runProEntitlementTests } = require('./pro-entitlements.test');
 const { runUrlReliabilityTests } = require('./url-reliability.test');
+const { runRewardLedgerTests } = require('./reward-ledger.test');
 
 async function main() {
   console.log('==================================================');
@@ -69,6 +70,13 @@ async function main() {
     runUrlReliabilityTests();
   } catch (err) {
     console.error('❌ URL reliability tests failed:', err);
+    errors++;
+  }
+
+  try {
+    runRewardLedgerTests();
+  } catch (err) {
+    console.error('❌ Reward ledger tests failed:', err);
     errors++;
   }
 
