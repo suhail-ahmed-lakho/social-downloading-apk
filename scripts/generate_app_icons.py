@@ -1,185 +1,138 @@
-import math
-from PIL import Image, ImageDraw, ImageFilter
+#!/usr/bin/env python3
+"""Regenerate OmniSaver launcher/splash assets from the current design tokens.
 
-def create_gradient_mask(w, h, p1, p2):
-    """Linear gradient from p1=(x1, y1) to p2=(x2, y2)."""
-    mask = Image.new('L', (w, h))
-    pixels = mask.load()
-    dx = p2[0] - p1[0]
-    dy = p2[1] - p1[1]
-    dist_sq = dx*dx + dy*dy
-    for y in range(h):
-        for x in range(w):
-            proj = ((x - p1[0])*dx + (y - p1[1])*dy) / dist_sq
-            proj = max(0.0, min(1.0, proj))
-            pixels[x, y] = int(proj * 255)
+Design source of truth: src/theme/colors.ts + src/components/AppLogo.tsx
+  - Solid teal tile #0F766E (COLORS.gradientPrimary, same in light/dark;
+    light accentPrimary, dark accentDark). No gradient/glow: colors.ts
+    specifies one accent, flat fills.
+  - White download glyph (arrow + tray), the existing launcher silhouette,
+    redrawn geometrically so every asset shares one shape.
+  - Rounded-tile radius 28% of tile size, matching AppLogo.
+
+Outputs (assets/):
+  icon.png                      1024x1024 RGB   full-bleed teal + glyph
+  app-logo.png                  1024x1024 RGBA  same artwork as icon.png
+  android-icon-background.png   1024x1024 RGB   solid #0F766E
+  android-icon-foreground.png   1024x1024 RGBA  white glyph, transparent
+  android-icon-monochrome.png    432x432  RGBA  white glyph, transparent
+  splash-icon.png               1024x1024 RGBA  teal rounded tile, transparent
+  favicon.png                      48x48   RGBA  downscaled icon.png
+
+Adaptive safe zone: Android masks the 108dp canvas to ~72dp and guarantees
+only the central 66dp-diameter circle (radius 30.6% of canvas). The
+foreground/monochrome glyph is 46.5% of canvas; its farthest pixel is
+~30.2% from centre, inside that circle under every mask shape.
+
+Run: python3 scripts/generate_app_icons.py   (requires Pillow)
+"""
+
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+TEAL = (15, 118, 110)  # #0F766E
+WHITE = (255, 255, 255)
+ASSETS = Path(__file__).resolve().parent.parent / "assets"
+SS = 4096  # supersample size; every asset is downscaled from this
+
+
+def glyph_mask(canvas: int, glyph_frac: float) -> Image.Image:
+    """White download glyph (stem + chevron + tray) as an alpha mask.
+
+    Geometry is in glyph unit coordinates (0..1 across the glyph box),
+    matched to the previous launcher silhouette.
+    """
+    g = canvas * glyph_frac
+    ox = oy = (canvas - g) / 2
+
+    def x(u: float) -> float:
+        return ox + u * g
+
+    def y(v: float) -> float:
+        return oy + v * g
+
+    mask = Image.new("L", (canvas, canvas), 0)
+    d = ImageDraw.Draw(mask)
+
+    # Arrow stem: vertical pill.
+    stem_w, stem_bottom = 0.174, 0.526
+    d.rounded_rectangle(
+        [x(0.5 - stem_w / 2), y(0), x(0.5 + stem_w / 2), y(stem_bottom)],
+        radius=stem_w * g / 2,
+        fill=255,
+    )
+
+    # Chevron: two thick diagonal arms meeting below the stem.
+    arm_w, arm_x, arm_y, tip_y = 0.197, 0.10, 0.32, 0.746
+    pts = [(x(arm_x), y(arm_y)), (x(0.5), y(tip_y)), (x(1 - arm_x), y(arm_y))]
+    d.line(pts, fill=255, width=int(arm_w * g), joint="curve")
+    for px, py in (pts[0], pts[2]):  # round arm caps
+        r = arm_w * g / 2
+        d.ellipse([px - r, py - r, px + r, py + r], fill=255)
+
+    # Tray: horizontal pill with a raised lip bump at each end.
+    tray_top, tray_x = 0.784, 0.02
+    d.rounded_rectangle(
+        [x(tray_x), y(tray_top), x(1 - tray_x), y(1.0)],
+        radius=(1 - tray_top) * g / 2,
+        fill=255,
+    )
+    lip_r, lip_x, lip_y = 0.081, 0.10, 0.81
+    for lx in (lip_x, 1 - lip_x):
+        r = lip_r * g
+        d.ellipse([x(lx) - r, y(lip_y) - r, x(lx) + r, y(lip_y) + r], fill=255)
+
     return mask
 
-def interpolate_color(c1, c2, factor):
-    return tuple(int(c1[i] + (c2[i] - c1[i]) * factor) for i in range(len(c1)))
 
-def draw_squircle(draw, bbox, radius, fill):
-    draw.rounded_rectangle(bbox, radius=radius, fill=fill)
+def solid_with_glyph(glyph_frac: float) -> Image.Image:
+    img = Image.new("RGBA", (SS, SS), TEAL + (255,))
+    img.paste(WHITE + (255,), (0, 0), glyph_mask(SS, glyph_frac))
+    return img
 
-def render_master_icon(size=2048, is_foreground_only=False):
-    # High resolution master canvas (2048x2048)
-    canvas = Image.new('RGBA', (size, size), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(canvas)
 
-    center = size / 2
+def glyph_only(glyph_frac: float) -> Image.Image:
+    img = Image.new("RGBA", (SS, SS), (0, 0, 0, 0))
+    img.paste(WHITE + (255,), (0, 0), glyph_mask(SS, glyph_frac))
+    return img
 
-    if not is_foreground_only:
-        # 1. Dark Luxury Obsidian Background
-        # Subtle dark gradient from top-left (#0D111D) to bottom-right (#06080E)
-        for y in range(size):
-            t = y / size
-            bg_col = interpolate_color((13, 17, 29, 255), (6, 8, 14, 255), t)
-            draw.line([(0, y), (size, y)], fill=bg_col)
 
-        # 2. Subtle luxury outer ring / card
-        outer_pad = size * 0.10
-        outer_bbox = [outer_pad, outer_pad, size - outer_pad, size - outer_pad]
-        outer_radius = size * 0.22
-        # Card background (#131724)
-        draw.rounded_rectangle(outer_bbox, radius=int(outer_radius), fill=(19, 23, 36, 255))
-        # Subtle 2px stroke
-        draw.rounded_rectangle(outer_bbox, radius=int(outer_radius), outline=(255, 255, 255, 22), width=int(size * 0.003))
-
-    # Center tile scale
-    tile_size = size * 0.52 if not is_foreground_only else size * 0.44
-    tile_half = tile_size / 2
-    tile_bbox = [
-        int(center - tile_half),
-        int(center - tile_half),
-        int(center + tile_half),
-        int(center + tile_half)
-    ]
-    tile_radius = int(tile_size * 0.28)
-
-    # 3. Vibrant Sunset Coral Gradient Badge (#FF5E3A -> #FF2A6D)
-    gradient_img = Image.new('RGBA', (size, size), (0, 0, 0, 0))
-    g_draw = ImageDraw.Draw(gradient_img)
-
-    c_top = (255, 94, 58, 255)    # #FF5E3A
-    c_bot = (255, 42, 109, 255)   # #FF2A6D
-
-    # Fill badge with diagonal linear gradient
-    for y in range(tile_bbox[1], tile_bbox[3] + 1):
-        for x in range(tile_bbox[0], tile_bbox[2] + 1):
-            tx = (x - tile_bbox[0]) / tile_size
-            ty = (y - tile_bbox[1]) / tile_size
-            factor = (tx * 0.4 + ty * 0.6)
-            factor = max(0.0, min(1.0, factor))
-            col = interpolate_color(c_top, c_bot, factor)
-            gradient_img.putpixel((x, y), col)
-
-    # Mask with rounded squircle
-    badge_mask = Image.new('L', (size, size), 0)
-    b_draw = ImageDraw.Draw(badge_mask)
-    b_draw.rounded_rectangle(tile_bbox, radius=tile_radius, fill=255)
-
-    badge_img = Image.new('RGBA', (size, size), (0, 0, 0, 0))
-    badge_img.paste(gradient_img, (0, 0), badge_mask)
-
-    # Subtle badge inner highlight stroke
-    b_draw.rounded_rectangle(tile_bbox, radius=tile_radius, fill=None, outline=255, width=int(size * 0.003))
-
-    # Composite badge onto canvas
-    canvas = Image.alpha_composite(canvas, badge_img)
-    draw = ImageDraw.Draw(canvas)
-
-    # 4. Draw Pure Geometric Downloader Glyph (Arrow + Tray) in Pure White
-    # Down Arrow parameters
-    arrow_color = (255, 255, 255, 255)
-    
-    stem_w = int(tile_size * 0.125)
-    stem_half_w = stem_w // 2
-    
-    # Arrow vertical geometry
-    stem_top = center - tile_size * 0.28
-    arrow_tip_y = center + tile_size * 0.10
-    stem_bottom = arrow_tip_y - tile_size * 0.08
-    
-    # Draw arrow stem (thick vertical bar with rounded top)
-    draw.rounded_rectangle(
-        [center - stem_half_w, stem_top, center + stem_half_w, stem_bottom],
-        radius=stem_half_w,
-        fill=arrow_color
+def splash_tile() -> Image.Image:
+    """AppLogo tile (28% radius) centred on transparency, as before."""
+    tile_frac = 0.56
+    tile = solid_with_glyph(0.56)  # glyph is 56% of the tile, as in icon.png
+    tile = tile.resize((int(SS * tile_frac),) * 2, Image.Resampling.LANCZOS)
+    corner = Image.new("L", tile.size, 0)
+    ImageDraw.Draw(corner).rounded_rectangle(
+        [0, 0, tile.width - 1, tile.height - 1],
+        radius=int(tile.width * 0.28),
+        fill=255,
     )
+    tile.putalpha(corner)
+    img = Image.new("RGBA", (SS, SS), (0, 0, 0, 0))
+    img.paste(tile, ((SS - tile.width) // 2,) * 2, tile)
+    return img
 
-    # Draw arrow head (triangle with clean geometric angles)
-    head_span = tile_size * 0.26
-    head_pts = [
-        (center, arrow_tip_y + tile_size * 0.04),  # Tip pointing down
-        (center - head_span, arrow_tip_y - tile_size * 0.12),
-        (center - head_span * 0.65, arrow_tip_y - tile_size * 0.16),
-        (center, arrow_tip_y - tile_size * 0.02),
-        (center + head_span * 0.65, arrow_tip_y - tile_size * 0.16),
-        (center + head_span, arrow_tip_y - tile_size * 0.12),
-    ]
-    draw.polygon(head_pts, fill=arrow_color)
 
-    # Draw Tray below arrow
-    tray_y = center + tile_size * 0.24
-    tray_h = int(tile_size * 0.10)
-    tray_w = int(tile_size * 0.54)
-    tray_half_w = tray_w // 2
-    tray_radius = tray_h // 2
+def save(img: Image.Image, name: str, size: int, mode: str) -> None:
+    out = img.resize((size, size), Image.Resampling.LANCZOS).convert(mode)
+    out.save(ASSETS / name, "PNG", optimize=True)
+    print(f"{name}: {size}x{size} {mode}")
 
-    # Horizontal bottom pill
-    draw.rounded_rectangle(
-        [center - tray_half_w, tray_y, center + tray_half_w, tray_y + tray_h],
-        radius=tray_radius,
-        fill=arrow_color
-    )
 
-    # Upward lips on tray ends
-    lip_w = tray_h
-    lip_h = int(tile_size * 0.08)
-    # Left lip
-    draw.rounded_rectangle(
-        [center - tray_half_w, tray_y - lip_h + tray_radius, center - tray_half_w + lip_w, tray_y + tray_h],
-        radius=tray_radius,
-        fill=arrow_color
-    )
-    # Right lip
-    draw.rounded_rectangle(
-        [center + tray_half_w - lip_w, tray_y - lip_h + tray_radius, center + tray_half_w, tray_y + tray_h],
-        radius=tray_radius,
-        fill=arrow_color
-    )
+def main() -> None:
+    ASSETS.mkdir(exist_ok=True)
+    icon = solid_with_glyph(0.56)
+    save(icon, "icon.png", 1024, "RGB")
+    save(icon, "app-logo.png", 1024, "RGBA")
+    save(icon, "favicon.png", 48, "RGBA")
+    save(Image.new("RGBA", (SS, SS), TEAL + (255,)),
+         "android-icon-background.png", 1024, "RGB")
+    foreground = glyph_only(0.465)  # inside the adaptive safe-zone circle
+    save(foreground, "android-icon-foreground.png", 1024, "RGBA")
+    save(foreground, "android-icon-monochrome.png", 432, "RGBA")
+    save(splash_tile(), "splash-icon.png", 1024, "RGBA")
 
-    return canvas
 
-def main():
-    print("Generating Master Icons...")
-
-    # 1. Full Master App Icon (1024x1024)
-    master = render_master_icon(size=2048, is_foreground_only=False)
-    icon_1024 = master.resize((1024, 1024), Image.Resampling.LANCZOS)
-    icon_1024.save('d:/react-native/media-downloader/assets/icon.png', 'PNG')
-    icon_1024.save('d:/react-native/media-downloader/assets/app-logo.png', 'PNG')
-    icon_1024.save('d:/react-native/media-downloader/assets/splash-icon.png', 'PNG')
-    print("Saved icon.png, app-logo.png, splash-icon.png")
-
-    # 2. Android Adaptive Foreground (Safe Zone centered, transparent bg)
-    fg_master = render_master_icon(size=2048, is_foreground_only=True)
-    fg_1024 = fg_master.resize((1024, 1024), Image.Resampling.LANCZOS)
-    fg_1024.save('d:/react-native/media-downloader/assets/android-icon-foreground.png', 'PNG')
-    print("Saved android-icon-foreground.png")
-
-    # 3. Android Adaptive Background (Clean Solid #080A0F)
-    bg_1024 = Image.new('RGB', (1024, 1024), (8, 10, 15))
-    bg_1024.save('d:/react-native/media-downloader/assets/android-icon-background.png', 'PNG')
-    print("Saved android-icon-background.png")
-
-    # 4. Favicon (48x48)
-    fav_48 = icon_1024.resize((48, 48), Image.Resampling.LANCZOS)
-    fav_48.save('d:/react-native/media-downloader/assets/favicon.png', 'PNG')
-    print("Saved favicon.png")
-
-    print("All app icons successfully generated!")
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
-
